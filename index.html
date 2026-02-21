@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeAtlas — Google Maps for Code</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0f1117;--bg2:#161922;--bg3:#1c1f2b;--bg4:#252836;
+  --border:#2a2d3a;--border2:#363a4a;
+  --text:#e8eaf0;--text2:#a0a8be;--text3:#6b7280;
+  --accent:#4f8ff7;--accent2:#6c5ce7;--accent3:#00d2d3;
+  --green:#10b981;--yellow:#f59e0b;--red:#ef4444;--orange:#f97316;
+  --radius:10px;
+  --sidebar-w:280px;
+}
+html{font-size:15px}
+body{background:var(--bg);font-family:'DM Sans',system-ui,sans-serif;overflow:hidden;height:100vh;color:var(--text);-webkit-font-smoothing:antialiased}
+
+/* ===== PROJECT DASHBOARD ===== */
+.dashboard{position:fixed;inset:0;background:var(--bg);z-index:10000;display:flex;flex-direction:column;overflow:hidden}
+.dashboard.hidden{display:none}
+.dash-top{padding:20px 32px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.dash-top .logo{display:flex;align-items:center;gap:9px}
+.dash-top .logo-mark{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,#4f8ff7,#6c5ce7);display:grid;place-items:center}
+.dash-top .logo-mark svg{width:17px;height:17px}
+.dash-top .logo-text{font-family:'Instrument Serif',serif;font-size:24px}
+.dash-top .logo-text em{color:var(--accent);font-style:italic}
+.dash-body{flex:1;overflow-y:auto;padding:40px 32px}
+.dash-title{font-size:22px;font-weight:700;margin-bottom:6px}
+.dash-sub{font-size:13px;color:var(--text3);margin-bottom:28px}
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.dash-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.dash-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 24px rgba(79,143,247,.1)}
+.dash-card.add{border-style:dashed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text3);min-height:160px}
+.dash-card.add:hover{color:var(--accent);border-color:var(--accent)}
+.dash-card.add svg{width:32px;height:32px;opacity:.5}
+.dc-name{font-size:16px;font-weight:700;margin-bottom:4px}
+.dc-desc{font-size:12px;color:var(--text3);line-height:1.5;margin-bottom:14px}
+.dc-stats{display:flex;gap:16px;font-size:11px;color:var(--text2)}
+.dc-stats span{display:flex;align-items:center;gap:4px}
+.dc-stats b{color:var(--text);font-family:'IBM Plex Mono',monospace}
+.dc-tag{position:absolute;top:12px;right:12px;font-size:9px;padding:3px 8px;border-radius:4px;font-weight:700;letter-spacing:.5px}
+.dc-tag.active{background:rgba(16,185,129,.15);color:var(--green)}
+.dc-tag.dev{background:rgba(245,158,11,.15);color:var(--yellow)}
+.dc-bar{height:3px;border-radius:2px;margin-top:14px;background:var(--bg4);overflow:hidden}
+.dc-bar-fill{height:100%;border-radius:2px}
+
+/* Add Project Modal */
+.add-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10001;display:none;place-items:center;backdrop-filter:blur(4px)}
+.add-modal.show{display:grid}
+.am-box{width:440px;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:24px}
+.am-box h3{font-size:16px;font-weight:700;margin-bottom:16px}
+.am-field{margin-bottom:14px}
+.am-field label{display:block;font-size:11px;color:var(--text3);margin-bottom:5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.am-field input,.am-field textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:9px 12px;color:var(--text);font-size:13px;font-family:inherit;outline:none}
+.am-field input:focus,.am-field textarea:focus{border-color:var(--accent)}
+.am-field textarea{height:60px;resize:none}
+.am-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.am-btn{padding:8px 18px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;border:1px solid var(--border)}
+.am-btn.cancel{background:var(--bg3);color:var(--text2)}
+.am-btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+
+/* ===== CANVAS VIEW ===== */
+.atlas-view{display:none}
+.atlas-view.active{display:block}
+canvas{position:fixed;top:0;left:0;z-index:1;cursor:grab}
+canvas:active{cursor:grabbing}
+
+/* ===== TOPBAR ===== */
+.topbar{position:fixed;top:0;left:0;right:0;height:54px;background:var(--bg);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 18px;z-index:200;gap:14px}
+.logo{display:flex;align-items:center;gap:9px;user-select:none;cursor:pointer}
+.logo-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#4f8ff7,#6c5ce7);display:grid;place-items:center;position:relative;overflow:hidden}
+.logo-mark::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.15),transparent)}
+.logo-mark svg{width:16px;height:16px}
+.logo-text{font-family:'Instrument Serif',serif;font-size:22px;letter-spacing:-.3px}
+.logo-text em{color:var(--accent);font-style:italic}
+.tag{font-size:9px;padding:2px 7px;border-radius:4px;background:var(--accent);color:#fff;font-weight:700;letter-spacing:.5px;align-self:flex-start;margin-top:3px}
+
+.search-box{display:flex;align-items:center;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:0 11px;height:36px;width:220px;gap:7px;transition:border-color .2s}
+.search-box:focus-within{border-color:var(--accent)}
+.search-box svg{flex-shrink:0;opacity:.4}
+.search-box input{background:none;border:none;color:var(--text);font-size:13px;width:100%;outline:none;font-family:inherit}
+.search-box input::placeholder{color:var(--text3)}
+.search-box kbd{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:2px 6px;border-radius:3px;background:var(--bg4);color:var(--text3);border:1px solid var(--border)}
+
+.divider{width:1px;height:24px;background:var(--border)}
+
+.view-tabs{display:flex;background:var(--bg3);border-radius:8px;padding:3px;border:1px solid var(--border)}
+.vtab{padding:6px 16px;border-radius:6px;font-size:12px;font-weight:600;border:none;background:none;color:var(--text3);cursor:pointer;font-family:inherit;transition:all .2s;display:flex;align-items:center;gap:6px}
+.vtab.active{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(79,143,247,.3)}
+.vtab:not(.active):hover{color:var(--text2)}
+.vtab svg{width:15px;height:15px}
+
+.top-actions{margin-left:auto;display:flex;gap:6px;align-items:center}
+.tbtn{height:34px;padding:0 13px;border-radius:8px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:pointer;font-family:inherit;transition:all .15s;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tbtn:hover{background:var(--bg4);color:var(--text);border-color:var(--border2)}
+.tbtn svg{width:15px;height:15px;opacity:.6}
+
+/* ===== SIDEBAR ===== */
+.sidebar{position:fixed;top:54px;left:0;width:var(--sidebar-w);height:calc(100vh - 54px);background:var(--bg2);border-right:1px solid var(--border);z-index:100;display:flex;flex-direction:column;overflow:hidden;transition:width .25s ease,transform .25s ease}
+.sidebar.collapsed{width:0;overflow:hidden}
+.sidebar.collapsed *{opacity:0;pointer-events:none}
+.sb-toggle{position:fixed;top:64px;z-index:101;width:22px;height:32px;background:var(--bg2);border:1px solid var(--border);border-left:none;border-radius:0 6px 6px 0;cursor:pointer;display:grid;place-items:center;transition:left .25s ease}
+.sb-toggle svg{width:12px;height:12px;color:var(--text3);transition:transform .25s}
+.sidebar.collapsed+.sb-toggle svg{transform:rotate(180deg)}
+
+.sb-header{padding:14px 16px 12px;border-bottom:1px solid var(--border)}
+.sb-title{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1.2px;margin-bottom:6px}
+.sb-project{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--accent);font-weight:500}
+.sb-meta{font-size:11px;color:var(--text3);margin-top:5px;line-height:1.5}
+
+.sb-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.sb-stat{padding:9px 10px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);cursor:help;position:relative}
+.sb-stat-val{font-family:'IBM Plex Mono',monospace;font-size:17px;font-weight:700}
+.sb-stat-label{font-size:10px;color:var(--text3);margin-top:2px}
+
+/* Stat tooltip */
+.stat-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--bg4);border:1px solid var(--border2);border-radius:7px;padding:8px 11px;font-size:10px;color:var(--text2);line-height:1.5;width:200px;z-index:200;display:none;box-shadow:0 8px 24px rgba(0,0,0,.3);pointer-events:none}
+.stat-tip::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:var(--border2)}
+.sb-stat:hover .stat-tip{display:block}
+
+.sb-tree{flex:1;overflow-y:auto;padding:8px}
+.layer-group{margin-bottom:3px}
+.layer-head{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);transition:background .15s}
+.layer-head:hover{background:var(--bg3)}
+.layer-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0}
+.layer-count{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text3)}
+.layer-items{padding-left:24px}
+.tree-item{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--text3);transition:all .15s}
+.tree-item:hover{background:var(--bg3);color:var(--text)}
+.tree-item.selected{background:rgba(79,143,247,.12);color:var(--accent)}
+.tree-item-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tree-badge{font-size:9px;padding:2px 6px;border-radius:4px;font-weight:600}
+.tree-badge.low{background:rgba(16,185,129,.12);color:var(--green)}
+.tree-badge.mid{background:rgba(245,158,11,.12);color:var(--yellow)}
+.tree-badge.high{background:rgba(239,68,68,.12);color:var(--red)}
+
+/* ===== BUSINESS SIDEBAR ===== */
+.biz-sidebar{position:fixed;top:54px;left:0;width:300px;height:calc(100vh - 54px);background:var(--bg2);border-right:1px solid var(--border);z-index:100;display:none;flex-direction:column;overflow:hidden}
+.biz-sidebar.show{display:flex}
+.biz-head{padding:16px 18px;border-bottom:1px solid var(--border)}
+.biz-head h3{font-size:16px;font-weight:700}
+.biz-head p{font-size:11px;color:var(--text3);margin-top:4px;line-height:1.5}
+.biz-section{padding:14px 18px;border-bottom:1px solid var(--border)}
+.biz-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.biz-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px}
+.biz-row-l{color:var(--text2)}
+.biz-row-v{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px}
+.biz-issues{flex:1;overflow-y:auto;padding:10px}
+.issue{padding:10px 12px;margin:4px 0;border-radius:7px;font-size:12px;line-height:1.6;border-left:3px solid}
+.issue b{display:block;font-size:10px;margin-bottom:3px;color:var(--text3)}
+.issue.crit{background:rgba(239,68,68,.08);border-color:var(--red);color:#fca5a5}
+.issue.warn{background:rgba(245,158,11,.08);border-color:var(--yellow);color:#fcd34d}
+.issue.info{background:rgba(79,143,247,.08);border-color:var(--accent);color:#93c5fd}
+
+/* ===== DETAIL PANEL ===== */
+.detail-panel{position:fixed;top:54px;right:0;width:370px;height:calc(100vh - 54px);background:var(--bg2);border-left:1px solid var(--border);z-index:100;overflow-y:auto;transform:translateX(370px);transition:transform .3s cubic-bezier(.16,1,.3,1)}
+.detail-panel.open{transform:translateX(0)}
+.dp-head{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start}
+.dp-head h3{font-size:14px;color:var(--accent);line-height:1.5}
+.dp-close{background:var(--bg3);border:1px solid var(--border);color:var(--text3);cursor:pointer;font-size:12px;padding:4px 10px;border-radius:6px;font-family:inherit}
+.dp-close:hover{background:var(--bg4);color:var(--text)}
+.dp-body{padding:16px 18px}
+.dp-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.dp-row:last-child{border:none}
+.dp-row-l{color:var(--text3)}
+.dp-row-v{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:12px}
+.dp-section{margin-top:18px}
+.dp-section h4{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:9px;font-weight:700}
+.dep-chip{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:4px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;margin:0 4px 5px 0;color:var(--text2);cursor:pointer;transition:all .15s}
+.dep-chip:hover{background:rgba(79,143,247,.12);border-color:var(--accent);color:var(--accent)}
+.dep-chip.rev{border-left:3px solid var(--yellow)}
+.sub-card{padding:11px;margin:5px 0;background:var(--bg3);border-radius:8px;border-left:3px solid var(--accent)}
+.sub-name{font-weight:600;font-size:12px}
+.sub-meta{font-size:10px;color:var(--text3);margin-top:3px;font-family:'IBM Plex Mono',monospace}
+.sub-desc{font-size:11px;color:var(--text2);margin-top:5px;line-height:1.6}
+.sub-warn{font-size:11px;color:var(--red);margin-top:4px}
+
+/* Git section in detail */
+.git-section{margin-top:18px;padding:14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border)}
+.git-title{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.git-chart{display:flex;align-items:flex-end;gap:3px;height:55px}
+.git-bar{flex:1;border-radius:2px 2px 0 0;min-width:6px;cursor:pointer;transition:all .2s;position:relative}
+.git-bar:hover{opacity:.8;transform:scaleY(1.05);transform-origin:bottom}
+.git-bar-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--bg4);border:1px solid var(--border2);border-radius:5px;padding:5px 8px;font-size:9px;color:var(--text2);white-space:nowrap;display:none;z-index:10;pointer-events:none}
+.git-bar:hover .git-bar-tip{display:block}
+.git-labels{display:flex;justify-content:space-between;margin-top:5px;font-size:9px;color:var(--text3);font-family:'IBM Plex Mono',monospace}
+.git-stats{display:flex;gap:14px;margin-top:10px}
+.git-stat{font-size:11px;color:var(--text2)}
+.git-stat b{color:var(--text);font-family:'IBM Plex Mono',monospace}
+.git-devs{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:none}
+.git-devs.show{display:block}
+.git-devs-title{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;font-weight:600}
+.git-dev{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:11px}
+.git-dev-avatar{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:9px;font-weight:700;color:#fff}
+.git-dev-name{color:var(--text2)}
+.git-dev-count{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text3)}
+
+.ai-summary{margin-top:18px;padding:14px;background:rgba(79,143,247,.06);border:1px solid rgba(79,143,247,.15);border-radius:8px}
+.ai-label{font-size:10px;color:var(--accent);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;font-weight:700}
+.ai-summary p{font-size:12px;line-height:1.7;color:var(--text2)}
+
+/* ===== TEXT PANEL ===== */
+.text-panel{position:fixed;top:54px;right:0;width:440px;height:calc(100vh - 54px);background:var(--bg);border-left:1px solid var(--border);z-index:99;transform:translateX(440px);transition:transform .3s cubic-bezier(.16,1,.3,1);display:flex;flex-direction:column}
+.text-panel.open{transform:translateX(0)}
+.tp-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.tp-head h3{font-size:14px;font-weight:700}
+.tp-tabs{display:flex;gap:2px;padding:0 18px;border-bottom:1px solid var(--border)}
+.tp-tab{padding:10px 14px;font-size:12px;font-weight:500;color:var(--text3);border-bottom:2px solid transparent;cursor:pointer;transition:all .2s}
+.tp-tab.active{color:var(--accent);border-color:var(--accent)}
+.tp-tab:hover:not(.active){color:var(--text2)}
+.tp-content{flex:1;overflow-y:auto;padding:18px}
+.tp-content pre{font-family:'IBM Plex Mono',monospace;font-size:11.5px;line-height:1.8;color:var(--text2);white-space:pre-wrap;word-break:break-all}
+.tp-content .kw{color:var(--accent)}
+.tp-content .str{color:var(--green)}
+.tp-content .cmt{color:var(--text3)}
+.tp-content .num{color:var(--orange)}
+.tp-content .type{color:var(--accent2)}
+
+/* ===== FLOW MODAL ===== */
+.flow-modal{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:500;display:none;place-items:center;backdrop-filter:blur(4px)}
+.flow-modal.show{display:grid}
+.fm-box{width:860px;max-width:94vw;max-height:88vh;background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.fm-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.fm-head h3{font-size:15px;font-weight:700}
+.fm-tabs{display:flex;gap:4px}
+.fm-tab{padding:5px 14px;border-radius:6px;font-size:12px;font-weight:500;border:1px solid var(--border);background:var(--bg3);color:var(--text3);cursor:pointer;transition:all .15s}
+.fm-tab.active{background:var(--accent);color:#fff;border-color:transparent}
+.fm-tab:hover:not(.active){color:var(--text2);background:var(--bg4)}
+.fm-canvas-wrap{flex:1;overflow:auto;padding:30px;display:flex;justify-content:center}
+.flow-svg text{font-family:'DM Sans',sans-serif}
+.flow-svg .node-rect{rx:8;ry:8;stroke-width:2}
+
+/* ===== MERMAID MODAL ===== */
+.mermaid-modal{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:500;display:none;place-items:center;backdrop-filter:blur(4px)}
+.mermaid-modal.show{display:grid}
+.mm-box{width:720px;max-width:92vw;max-height:80vh;background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.mm-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.mm-head h3{font-size:15px;font-weight:700}
+.mm-content{flex:1;overflow:auto;padding:20px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text2);line-height:1.8;white-space:pre-wrap}
+
+.heatmap-legend{position:fixed;bottom:44px;left:16px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.2);display:none;z-index:150}
+.heatmap-legend.show{display:block}
+.hl-title{font-size:9px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.hl-bar{width:110px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--yellow),var(--red));margin-bottom:3px}
+.hl-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--text3)}
+
+.zoom-controls{position:fixed;bottom:44px;right:16px;display:flex;flex-direction:column;z-index:150;border-radius:9px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,.2);border:1px solid var(--border)}
+.zoom-btn{width:38px;height:38px;background:var(--bg2);border:none;color:var(--text2);cursor:pointer;display:grid;place-items:center;font-size:20px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;transition:all .15s}
+.zoom-btn:last-child{border:none}
+.zoom-btn:hover{background:var(--bg3);color:var(--text)}
+
+.layer-ctrl{position:fixed;top:64px;right:16px;z-index:150}
+.layer-toggle{width:40px;height:40px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;box-shadow:0 4px 16px rgba(0,0,0,.2);cursor:pointer;display:grid;place-items:center;transition:all .15s}
+.layer-toggle:hover{background:var(--bg3)}
+.layer-toggle svg{width:18px;height:18px;color:var(--text2)}
+.layer-menu{position:absolute;top:46px;right:0;width:230px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.3);display:none;overflow:hidden}
+.layer-menu.show{display:block}
+.lm-head{padding:11px 16px;border-bottom:1px solid var(--border);font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1px}
+.lm-body{padding:6px}
+.lm-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:500;color:var(--text2);transition:background .15s}
+.lm-item:hover{background:var(--bg3)}
+.lm-check{width:18px;height:18px;border:2px solid var(--border2);border-radius:4px;display:grid;place-items:center;flex-shrink:0;transition:all .15s}
+.lm-check svg{width:11px;height:11px;opacity:0}
+.lm-item.on .lm-check{border-color:var(--accent);background:var(--accent)}
+.lm-item.on .lm-check svg{opacity:1}
+
+.bottombar{position:fixed;bottom:0;left:0;right:0;height:34px;background:var(--bg);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 18px;z-index:200;font-size:11px;color:var(--text3)}
+
+.tooltip{position:fixed;background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:11px 14px;z-index:300;pointer-events:none;display:none;box-shadow:0 12px 40px rgba(0,0,0,.25);max-width:310px}
+.tip-name{font-size:13px;color:var(--accent);font-weight:600}
+.tip-info{font-size:11px;color:var(--text3);margin-top:4px;line-height:1.5;white-space:pre-line}
+.tip-bar{margin-top:6px;height:4px;border-radius:2px;background:var(--bg4);overflow:hidden}
+.tip-fill{height:100%;border-radius:2px}
+
+.toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--accent);color:#fff;border-radius:9px;padding:10px 20px;z-index:400;opacity:0;font-size:13px;font-weight:500;transition:all .3s cubic-bezier(.16,1,.3,1);pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.loading-screen{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .6s}
+.loading-screen.done{opacity:0;pointer-events:none}
+.loading-screen h1{font-family:'Instrument Serif',serif;font-size:34px;margin-bottom:18px}
+.loading-screen h1 em{color:var(--accent);font-style:italic}
+.load-bar{width:200px;height:3px;background:var(--bg3);border-radius:2px;overflow:hidden;margin-bottom:12px}
+.load-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;transition:width .3s}
+.load-text{font-size:13px;color:var(--text3)}
+
+/* ===== MOBILE RESPONSIVE ===== */
+@media(max-width:768px){
+  :root{--sidebar-w:100vw}
+  html{font-size:14px}
+
+  /* Dashboard */
+  .dash-top{padding:14px 16px}
+  .dash-body{padding:20px 16px}
+  .dash-title{font-size:18px}
+  .dash-grid{grid-template-columns:1fr;gap:10px}
+  .am-box{width:92vw;padding:18px}
+
+  /* Topbar — compact layout */
+  .topbar{height:48px;padding:0 10px;gap:6px;flex-wrap:nowrap}
+  .logo-mark{width:30px;height:30px;border-radius:7px}
+  .logo-mark svg{width:14px;height:14px}
+  .logo-text{font-size:18px}
+  .tag{font-size:7px;padding:1px 5px}
+  .search-box{display:none}
+  .divider{display:none}
+  .view-tabs{padding:2px}
+  .vtab{padding:5px 10px;font-size:10px;gap:4px}
+  .vtab svg{width:12px;height:12px}
+  .top-actions{gap:3px}
+  .tbtn{height:30px;padding:0 8px;font-size:10px;gap:3px}
+  .tbtn svg{width:12px;height:12px}
+
+  /* Sidebar — full width overlay */
+  .sidebar{width:100vw;z-index:300;transform:translateX(-100vw);transition:transform .3s ease}
+  .sidebar:not(.collapsed){transform:translateX(0)}
+  .sidebar.collapsed{transform:translateX(-100vw);width:100vw}
+  .sidebar.collapsed *{opacity:1;pointer-events:auto}
+  .sb-toggle{z-index:301;top:56px;width:28px;height:36px}
+
+  /* Business sidebar — full width overlay */
+  .biz-sidebar{width:100vw;z-index:300}
+
+  /* Detail panel — full width from bottom */
+  .detail-panel{width:100vw;height:70vh;top:auto;bottom:0;right:0;left:0;border-left:none;border-top:1px solid var(--border);border-radius:16px 16px 0 0;transform:translateY(100%);z-index:300}
+  .detail-panel.open{transform:translateY(0)}
+  .dp-head{padding:12px 16px}
+  .dp-head h3{font-size:13px}
+  .dp-body{padding:12px 16px}
+
+  /* Text panel — full width from bottom */
+  .text-panel{width:100vw;height:75vh;top:auto;bottom:0;right:0;left:0;border-left:none;border-top:1px solid var(--border);border-radius:16px 16px 0 0;transform:translateY(100%);z-index:300}
+  .text-panel.open{transform:translateY(0)}
+
+  /* Flow modal */
+  .fm-box{width:98vw;max-height:92vh;border-radius:10px}
+  .fm-head{padding:12px 14px;flex-direction:column;align-items:flex-start;gap:8px}
+  .fm-tabs{flex-wrap:wrap;gap:3px}
+  .fm-tab{padding:4px 10px;font-size:11px}
+  .fm-canvas-wrap{padding:10px}
+
+  /* Mermaid modal */
+  .mm-box{width:96vw;border-radius:10px}
+
+  /* Controls */
+  .zoom-controls{bottom:48px;right:10px}
+  .zoom-btn{width:42px;height:42px;font-size:22px}
+  .layer-ctrl{top:56px;right:10px}
+  .layer-toggle{width:42px;height:42px}
+  .layer-menu{width:200px}
+  .lm-item{padding:10px 12px}
+  .heatmap-legend{bottom:48px;left:10px}
+  .bottombar{height:28px;padding:0 10px;font-size:10px}
+
+  /* Tooltip — bottom sheet style */
+  .tooltip{max-width:92vw;left:4vw!important;right:4vw;bottom:36px!important;top:auto!important}
+
+  /* Toast */
+  .toast{font-size:12px;padding:8px 16px;bottom:36px}
+
+  /* Loading screen */
+  .loading-screen h1{font-size:26px}
+  .load-bar{width:160px}
+}
+
+/* Extra small phones */
+@media(max-width:380px){
+  .vtab{padding:4px 7px;font-size:9px}
+  .tbtn{padding:0 5px;font-size:9px}
+  .tbtn svg{display:none}
+  .topbar{gap:4px}
+}
+
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ===== PROJECT DASHBOARD ===== -->
+<div class="dashboard" id="dashboard">
+  <div class="dash-top">
+    <div class="logo">
+      <div class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+      <span class="logo-text">Code<em>Atlas</em></span>
+    </div>
+    <span style="font-size:12px;color:var(--text3)">v1.0 Beta</span>
+  </div>
+  <div class="dash-body">
+    <div class="dash-title">Your Projects</div>
+    <div class="dash-sub">Select a project to open its architecture map, or add a new one.</div>
+    <div class="dash-grid" id="dashGrid"></div>
+  </div>
+</div>
+
+<div class="add-modal" id="addModal">
+  <div class="am-box">
+    <h3>Add New Project</h3>
+    <div class="am-field"><label>Project Name</label><input id="amName" placeholder="e.g. MyApp Backend"></div>
+    <div class="am-field"><label>Description</label><textarea id="amDesc" placeholder="Brief description..."></textarea></div>
+    <div class="am-field"><label>Repository URL (optional)</label><input id="amRepo" placeholder="https://github.com/..."></div>
+    <div class="am-actions">
+      <button class="am-btn cancel" onclick="closeAddModal()">Cancel</button>
+      <button class="am-btn primary" onclick="addProject()">Add Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ATLAS VIEW ===== -->
+<div class="atlas-view" id="atlasView">
+
+<div class="loading-screen" id="loading">
+  <h1>Code<em>Atlas</em></h1>
+  <div class="load-bar"><div class="load-fill" id="loadFill"></div></div>
+  <div class="load-text" id="loadText">Parsing Cartographer output...</div>
+</div>
+
+<canvas id="mainCanvas"></canvas>
+
+<div class="topbar">
+  <div class="logo" onclick="goToDashboard()">
+    <div class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+    <span class="logo-text">Code<em>Atlas</em></span>
+    <span class="tag">BETA</span>
+  </div>
+  <div class="search-box" id="searchBoxWrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <input type="text" placeholder="Search modules..." id="searchInput" autocomplete="off">
+    <kbd>/</kbd>
+  </div>
+  <div class="divider"></div>
+  <div class="view-tabs">
+    <button class="vtab active" id="tabTech" onclick="switchView('tech')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      Technical View
+    </button>
+    <button class="vtab" id="tabBiz" onclick="switchView('biz')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+      Business View
+    </button>
+  </div>
+  <div class="top-actions">
+    <button class="tbtn" onclick="openFlowModal(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>Data Flows</button>
+    <button class="tbtn" onclick="toggleTextPanel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Functional View</button>
+    <button class="tbtn" onclick="toggleMermaid()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>Mermaid</button>
+    <button class="tbtn" onclick="showToast('.cursorrules generated ✓')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export</button>
+  </div>
+</div>
+
+<!-- TECH SIDEBAR -->
+<div class="sidebar" id="techSidebar">
+  <div class="sb-header">
+    <div class="sb-title">Cartographer Map</div>
+    <div class="sb-project">ClappDoc ADSEA EDMS</div>
+    <div class="sb-meta">.NET 8 · EF Core 8.0.2 · SQL Server · DevExpress 23.2</div>
+  </div>
+  <div class="sb-stats">
+    <div class="sb-stat"><div class="sb-stat-val">1,951</div><div class="sb-stat-label">Files</div>
+      <div class="stat-tip">Total number of source files in the scanned repository, excluding generated and binary files.</div></div>
+    <div class="sb-stat"><div class="sb-stat-val">1.9M</div><div class="sb-stat-label">Tokens</div>
+      <div class="stat-tip">Code volume measured in LLM tokens (≈ 4 chars each). Used to estimate AI context window usage.</div></div>
+    <div class="sb-stat"><div class="sb-stat-val">12</div><div class="sb-stat-label">Modules</div>
+      <div class="stat-tip">Distinct architectural modules identified by Cartographer based on project structure and dependencies.</div></div>
+    <div class="sb-stat"><div class="sb-stat-val" style="color:var(--red)">11</div><div class="sb-stat-label">Issues</div>
+      <div class="stat-tip">Code quality issues detected: security risks, bugs, technical debt items, and maintenance warnings.</div></div>
+  </div>
+  <div class="sb-tree" id="devTree"></div>
+</div>
+<div class="sb-toggle" id="sbToggle" onclick="toggleSidebar()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg></div>
+
+<!-- BUSINESS SIDEBAR -->
+<div class="biz-sidebar" id="bizSidebar">
+  <div class="biz-head"><h3>Project Health</h3><p>ClappDoc ADSEA — Unified Management View</p></div>
+  <div class="biz-section">
+    <div class="biz-label">Overview</div>
+    <div class="biz-row"><span class="biz-row-l">Total components</span><span class="biz-row-v">1,951 files</span></div>
+    <div class="biz-row"><span class="biz-row-l">Code volume</span><span class="biz-row-v">1.9M tokens</span></div>
+    <div class="biz-row"><span class="biz-row-l">System layers</span><span class="biz-row-v">6</span></div>
+    <div class="biz-row"><span class="biz-row-l">External integrations</span><span class="biz-row-v" style="color:var(--yellow)">5</span></div>
+    <div class="biz-row"><span class="biz-row-l">Critical risks</span><span class="biz-row-v" style="color:var(--red)">3</span></div>
+  </div>
+  <div class="biz-section"><div class="biz-label">Detected Issues (11)</div></div>
+  <div class="biz-issues" id="bizIssues"></div>
+</div>
+
+<div class="detail-panel" id="detailPanel">
+  <div class="dp-head"><h3 id="detailTitle">—</h3><button class="dp-close" onclick="closeDetail()">✕ Close</button></div>
+  <div class="dp-body" id="detailBody"></div>
+</div>
+
+<div class="text-panel" id="textPanel">
+  <div class="tp-head"><h3>Functional View</h3><button class="dp-close" onclick="toggleTextPanel()">✕</button></div>
+  <div class="tp-tabs">
+    <div class="tp-tab active" onclick="setTextTab(this,'struct')">Structure</div>
+    <div class="tp-tab" onclick="setTextTab(this,'nav')">Navigation</div>
+    <div class="tp-tab" onclick="setTextTab(this,'stack')">Tech Stack</div>
+    <div class="tp-tab" onclick="setTextTab(this,'gotchas')">Issues</div>
+  </div>
+  <div class="tp-content" id="textContent"></div>
+</div>
+
+<div class="flow-modal" id="flowModal">
+  <div class="fm-box">
+    <div class="fm-head"><h3 id="flowTitle">Data Flows</h3><div style="display:flex;gap:6px;align-items:center"><div class="fm-tabs" id="flowTabs"></div><button class="dp-close" onclick="closeFlowModal()">✕</button></div></div>
+    <div class="fm-canvas-wrap" id="flowCanvas"></div>
+  </div>
+</div>
+
+<div class="mermaid-modal" id="mermaidModal">
+  <div class="mm-box"><div class="mm-head"><h3>Mermaid — System Architecture</h3><button class="dp-close" onclick="toggleMermaid()">✕</button></div><div class="mm-content" id="mermaidContent"></div></div>
+</div>
+
+<div class="heatmap-legend" id="heatLegend">
+    <div class="hl-title">Activity / Risk</div>
+    <div class="hl-bar"></div>
+    <div class="hl-labels"><span>Low</span><span>High</span></div>
+  </div>
+
+<div class="zoom-controls">
+  <button class="zoom-btn" onclick="doZoom(1.3)">+</button>
+  <button class="zoom-btn" onclick="doZoom(0.7)">−</button>
+</div>
+
+<div class="layer-ctrl">
+  <div class="layer-toggle" id="layerToggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></div>
+  <div class="layer-menu" id="layerMenu"></div>
+</div>
+
+<div class="bottombar">
+  <span>Drag: pan · Scroll: zoom · Click: inspect module</span>
+  <span id="zoomLevel">100%</span>
+</div>
+
+<div class="tooltip" id="tooltip"><div class="tip-name" id="tipName"></div><div class="tip-info" id="tipInfo"></div><div class="tip-bar"><div class="tip-fill" id="tipFill"></div></div></div>
+<div class="toast" id="toastEl"></div>
+
+</div><!-- /atlas-view -->
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+var LAYERS=[
+  {id:"pres",name:"Presentation",color:"#4f8ff7"},
+  {id:"app",name:"Application",color:"#6c5ce7"},
+  {id:"dom",name:"Domain",color:"#10b981"},
+  {id:"infra",name:"Infrastructure",color:"#06b6d4"},
+  {id:"integ",name:"Integration",color:"#f59e0b"},
+  {id:"ext",name:"External Systems",color:"#ef4444"}
+];
+
+var DEVS=[
+  {name:"Elvin M.",color:"#4f8ff7"},{name:"Rashad K.",color:"#6c5ce7"},
+  {name:"Nigar A.",color:"#10b981"},{name:"Farid H.",color:"#f59e0b"},
+  {name:"Tural S.",color:"#ef4444"}
+];
+
+// Fixed block size
+var BLOCK_W=150,BLOCK_H=65;
+
+var MODULES=[
+  {name:"WebClient",bizName:"User Interface",layer:"pres",color:"#4f8ff7",files:327,tokens:252000,complexity:.68,
+   gitActivity:.82,gitWeeks:[4,6,8,5,12,9,7,14,10,8,6,11],gitCommits:247,gitContributors:5,gitDevs:[0,1,2,3,4],
+   description:"ASP.NET Core 8 MVC. jQuery + Bootstrap + DevExtreme grids. Cookie auth (30min). 16 controllers, 90+ Razor views.",
+   subs:[
+     {name:"Document Flow",files:178,tokens:183000,cpx:.82,desc:"16 controllers, 37 models, 90+ Razor views. Largest module.",warn:"High coupling — 90+ views are tightly interconnected."},
+     {name:"Catalog Management",files:98,tokens:41000,cpx:.35,desc:"Classifications, nomenclatures, templates reference data."},
+     {name:"Organization Management",files:33,tokens:16000,cpx:.32,desc:"Contractor/organization management."},
+     {name:"System Settings",files:18,tokens:6000,cpx:.25,desc:"Email SMTP, user replacement settings."},
+     {name:"Security",files:12,tokens:8000,cpx:.72,desc:"Cookie auth, SessionProvider, access filters.",warn:"Password storage is PLAIN TEXT!"}
+   ],
+   deps:["ClappDoc.Application","ClappDoc.Actions","ESDGateway.Sender","MobileIdToolkit"]},
+
+  {name:"ClappDoc.Application",bizName:"Business Logic",layer:"app",color:"#6c5ce7",files:364,tokens:99000,complexity:.62,
+   gitActivity:.65,gitWeeks:[3,5,4,7,6,8,5,9,7,4,6,5],gitCommits:183,gitContributors:4,gitDevs:[0,1,2,3],
+   description:"Service → BusinessLogic → Repository/QueryService. All classes partial + [Serializable].",
+   subs:[
+     {name:"Service Endpoints",files:67,tokens:22000,cpx:.58,desc:"Entry points via IActionInvoker.Invoke()."},
+     {name:"Business Rules",files:128,tokens:42000,cpx:.72,desc:"CRUD + domain rules, converters.",warn:"Code-generated partial classes."},
+     {name:"Query Services",files:65,tokens:18000,cpx:.45,desc:"18 different read projections for Document."},
+     {name:"Data Models",files:104,tokens:17000,cpx:.3,desc:"Plain DTOs, ViewDTOs, Converter classes."}
+   ],
+   deps:["ClappDoc.Domain"]},
+
+  {name:"ClappDoc.Actions",bizName:"Workflow Rules",layer:"app",color:"#8b5cf6",files:103,tokens:24000,complexity:.55,
+   gitActivity:.45,gitWeeks:[2,3,1,4,2,3,5,2,3,1,4,2],gitCommits:89,gitContributors:3,gitDevs:[0,1,3],
+   description:"Workflow engine plugins: ~45 conditions + ~30 functions.",
+   subs:[
+     {name:"Conditions (~45)",files:50,tokens:12000,cpx:.4,desc:"Boolean guards: IsIncoming, IsDirector, HasAgreements..."},
+     {name:"Functions (~30)",files:35,tokens:10000,cpx:.5,desc:"Actor resolvers: DirectorFunction, DepartmentFunction..."}
+   ],
+   deps:["ClappDoc.Domain","ClappDoc.Commons"]},
+
+  {name:"ClappDoc.Commons",bizName:"Shared Constants",layer:"app",color:"#a78bfa",files:15,tokens:4000,complexity:.15,
+   gitActivity:.2,gitWeeks:[0,1,0,1,0,0,1,0,1,0,0,1],gitCommits:12,gitContributors:2,gitDevs:[0,1],
+   hiddenInBiz:true,
+   description:"Zero-dependency constants library: 22 roles, 60+ transitions, status/flow codes.",
+   subs:[],deps:[]},
+
+  {name:"custom-src",bizName:"Custom Business Rules",layer:"app",color:"#c084fc",files:198,tokens:92000,complexity:.6,
+   gitActivity:.75,gitWeeks:[5,8,6,9,7,11,8,12,6,10,7,9],gitCommits:214,gitContributors:4,gitDevs:[0,1,2,3],
+   description:"Project-specific: workflow handlers, BL overrides, enums, 27 audit log classes.",
+   subs:[
+     {name:"Workflow Actions",files:40,tokens:25000,cpx:.65,desc:"Agreement, execution, classification stage actions..."},
+     {name:"Rule Overrides",files:50,tokens:30000,cpx:.55,desc:"Uniqueness validation, reference data filtering."},
+     {name:"Constants & Audit",files:60,tokens:20000,cpx:.35,desc:"Document types, priorities + 27 typed log classes."}
+   ],
+   deps:["ClappDoc.Application","ClappDoc.Domain"]},
+
+  {name:"ClappDoc.Domain",bizName:"Data Structures",layer:"dom",color:"#10b981",files:128,tokens:19000,complexity:.38,
+   gitActivity:.3,gitWeeks:[1,2,1,3,1,2,1,2,3,1,2,1],gitCommits:52,gitContributors:3,gitDevs:[0,1,2],
+   description:"Pure domain entities (Document: 50+ properties) and 58 repository interfaces.",
+   subs:[
+     {name:"Entities (~70)",files:70,tokens:12000,cpx:.4,desc:"Document, DocFlowDetail, Contractor.",warn:"Test123 entity exists — should be removed."},
+     {name:"Repositories (58)",files:58,tokens:7000,cpx:.2,desc:"Most are empty marker interfaces.",warn:"Denormalized string fields: StructureIds, Executors."}
+   ],
+   deps:[]},
+
+  {name:"ClappDoc.Infrastructure",bizName:"Database Layer",layer:"infra",color:"#06b6d4",files:301,tokens:97000,complexity:.58,
+   gitActivity:.55,gitWeeks:[3,4,5,3,6,4,3,5,7,3,4,5],gitCommits:134,gitContributors:3,gitDevs:[0,1,3],
+   description:"EF Core: SQL Server (primary) + PostgreSQL (partial). CQRS dual context.",
+   subs:[
+     {name:"Data Access Objects",files:180,tokens:55000,cpx:.45,desc:"BaseDAO + [ConfigTable]. Prefixes: DF_, CRM_, REF_."},
+     {name:"Read Context",files:1,tokens:8000,cpx:.7,desc:"80+ DbSets, ~40 SQL views (VW_*)."},
+     {name:"Write Context",files:1,tokens:12000,cpx:.85,desc:"760+ lines Fluent API FK config.",warn:"ReadUncommitted isolation used."},
+     {name:"Migrations (171)",files:171,tokens:1000000,cpx:.1,desc:"1M+ tokens — bulk of codebase."}
+   ],
+   deps:["ClappDoc.Domain"]},
+
+  {name:"ESDGateway.API",bizName:"Inter-Agency Document Receiving",layer:"integ",color:"#f59e0b",files:34,tokens:22000,complexity:.75,
+   gitActivity:.4,gitWeeks:[2,1,3,2,4,1,2,3,1,2,3,2],gitCommits:67,gitContributors:2,gitDevs:[0,3],
+   description:"IDDA inbound receiver: decrypts .ryps, creates documents, starts workflows.",
+   subs:[],deps:["ClappDoc.Application","ESDGateway.Sender"],warn:"Signature verification DISABLED!"},
+
+  {name:"ESDGateway.Sender",bizName:"Inter-Agency Document Sending",layer:"integ",color:"#ea580c",files:12,tokens:7000,complexity:.65,
+   gitActivity:.35,gitWeeks:[1,2,1,1,2,1,3,1,2,1,1,2],gitCommits:41,gitContributors:2,gitDevs:[0,3],
+   description:"IDDA outbound: builds, signs, encrypts, sends .ryps to e-gov gateway.",
+   subs:[],deps:["eCorrespondence"]},
+
+  {name:"eCorrespondence",bizName:"Digital Encryption",layer:"integ",color:"#f59e0b",files:81,tokens:63000,complexity:.8,
+   gitActivity:.25,gitWeeks:[1,0,2,1,0,1,2,0,1,1,0,1],gitCommits:28,gitContributors:1,gitDevs:[3],
+   description:"RYP package format, RSA+AES-GCM encryption, digital signatures.",
+   subs:[],deps:[]},
+
+  {name:"MobileIdToolkit",bizName:"ASAN Signature Integration",layer:"integ",color:"#b45309",files:43,tokens:18000,complexity:.5,
+   gitActivity:.2,gitWeeks:[0,1,1,0,2,0,1,0,1,0,1,0],gitCommits:19,gitContributors:1,gitDevs:[3],
+   description:"ASAN Mobile-ID: authenticate, sign, create container, verify.",
+   subs:[],deps:[]},
+
+  {name:"OrgSyncService",bizName:"Organization Sync",layer:"integ",color:"#92400e",files:8,tokens:3000,complexity:.3,
+   gitActivity:.15,gitWeeks:[0,0,1,0,0,1,0,0,1,0,0,1],gitCommits:8,gitContributors:1,gitDevs:[4],
+   description:"Government registry org sync every 10 min via Quartz.NET.",
+   subs:[],deps:[]}
+];
+
+var EXTERNALS=[
+  {name:"IDDA Gateway",desc:"gwapi.e-gov.az"},
+  {name:"IRIA Registry",desc:"orgregapi.e-gov.az"},
+  {name:"ASAN Signature",desc:"Mobile ID"},
+  {name:"e-doc Signer",desc:"SIMA certs"},
+  {name:"NAIS",desc:"National info system"}
+];
+
+var GOTCHAS=[
+  {text:"Password storage is plain-text",severity:"crit",module:"WebClient",bizModule:"User Interface"},
+  {text:"IDDA signature verification DISABLED",severity:"crit",module:"ESDGateway.API",bizModule:"Inter-Agency Document Receiving"},
+  {text:"ReadUncommitted isolation — dirty read risk",severity:"crit",module:"Infrastructure",bizModule:"Database Layer"},
+  {text:"3 disabled features: Email, SignalR, SQL watcher",severity:"warn",module:"WebClient",bizModule:"User Interface"},
+  {text:"StopAsync NullRef bug",severity:"warn",module:"WebClient",bizModule:"User Interface"},
+  {text:"Custom connection pooling bypasses EF Core",severity:"warn",module:"Infrastructure",bizModule:"Database Layer"},
+  {text:"Test123 scaffold artifact in production",severity:"warn",module:"Domain",bizModule:"Data Structures"},
+  {text:"Denormalized string fields",severity:"warn",module:"Domain",bizModule:"Data Structures"},
+  {text:"Typos in code: RecieveNumber, DocWathcerTypes",severity:"info",module:"Commons",bizModule:"Shared Constants"},
+  {text:"3 Office-to-PDF converters coexist",severity:"info",module:"WebClient",bizModule:"User Interface"},
+  {text:"Dual DB: SQL Server + PostgreSQL",severity:"info",module:"Infrastructure",bizModule:"Database Layer"}
+];
+
+var PROJECTS=[
+  {name:"ClappDoc ADSEA EDMS",desc:"Government-grade Electronic Document Management System for Azerbaijan Water Supply OJSC.",files:1951,tokens:"1.9M",issues:11,status:"active",health:.65},
+  {name:"GeoPortal API",desc:"Geospatial data processing and visualization platform with REST API services.",files:842,tokens:"680K",issues:5,status:"dev",health:.78}
+];
+
+// Flow diagrams
+var FLOW_DIAGRAMS=[
+  {name:"Incoming Document",nodes:[
+    {id:"u",label:"User",x:360,y:30,color:"#4f8ff7"},
+    {id:"wc",label:"Web Application",x:360,y:120,color:"#4f8ff7"},
+    {id:"bl",label:"Create Document",x:360,y:210,color:"#6c5ce7"},
+    {id:"wf",label:"Start Workflow",x:360,y:300,color:"#6c5ce7"},
+    {id:"dir",label:"Director Assigns",x:180,y:390,color:"#10b981"},
+    {id:"exec",label:"Send to Executor",x:540,y:390,color:"#10b981"},
+    {id:"minio",label:"Upload to MinIO",x:540,y:480,color:"#06b6d4"},
+    {id:"arch",label:"Move to Archive",x:360,y:560,color:"#f59e0b"}
+  ],edges:[
+    {from:"u",to:"wc",label:"creates document"},
+    {from:"wc",to:"bl",label:"DocumentBL.Create"},
+    {from:"bl",to:"wf",label:"WorkFlow.Start"},
+    {from:"wf",to:"dir",label:"assigns"},
+    {from:"dir",to:"exec",label:"SEND_TO_EXEC"},
+    {from:"exec",to:"minio",label:"uploads report"},
+    {from:"minio",to:"arch",label:"EXECUTED"}
+  ]},
+  {name:"IDDA Exchange",nodes:[
+    {id:"org",label:"Sending Agency",x:110,y:30,color:"#f59e0b"},
+    {id:"ryp",label:"Build .ryp Package",x:110,y:120,color:"#f59e0b"},
+    {id:"sign",label:"Sign (ASAN/SIMA)",x:110,y:210,color:"#6c5ce7"},
+    {id:"enc",label:"Encrypt → .ryps",x:110,y:300,color:"#ef4444"},
+    {id:"gw",label:"POST to IDDA",x:360,y:300,color:"#ef4444"},
+    {id:"recv",label:"Gateway Receives",x:610,y:300,color:"#f59e0b"},
+    {id:"dec",label:"Decrypt RSA+AES",x:610,y:390,color:"#6c5ce7"},
+    {id:"ver",label:"Verify & Unpack",x:610,y:480,color:"#10b981"},
+    {id:"doc",label:"Create Document",x:420,y:560,color:"#4f8ff7"},
+    {id:"wf2",label:"Start Workflow",x:640,y:560,color:"#4f8ff7"}
+  ],edges:[
+    {from:"org",to:"ryp",label:"prepares"},
+    {from:"ryp",to:"sign",label:"signing"},
+    {from:"sign",to:"enc",label:"encryption"},
+    {from:"enc",to:"gw",label:"sends"},
+    {from:"gw",to:"recv",label:"receives"},
+    {from:"recv",to:"dec",label:"decrypt"},
+    {from:"dec",to:"ver",label:"verify"},
+    {from:"ver",to:"doc",label:"creates"},
+    {from:"ver",to:"wf2",label:"starts"}
+  ]},
+  {name:"Digital Signature",nodes:[
+    {id:"usr",label:"User",x:360,y:30,color:"#4f8ff7"},
+    {id:"sel",label:"Select Method",x:360,y:120,color:"#4f8ff7"},
+    {id:"asan",label:"ASAN (JSON-RPC)",x:160,y:220,color:"#6c5ce7"},
+    {id:"phone",label:"Phone Confirm",x:160,y:310,color:"#6c5ce7"},
+    {id:"poll",label:"Poll Status",x:160,y:400,color:"#10b981"},
+    {id:"adoc",label:"Save .adoc",x:160,y:490,color:"#f59e0b"},
+    {id:"sima",label:"SIMA Certificate",x:560,y:220,color:"#6c5ce7"},
+    {id:"full",label:"POST /fullsign",x:560,y:310,color:"#6c5ce7"},
+    {id:"edoc",label:"Verify .edoc",x:560,y:400,color:"#10b981"},
+    {id:"save",label:"Save .edoc",x:560,y:490,color:"#f59e0b"},
+    {id:"wf3",label:"Execute Workflow",x:360,y:570,color:"#4f8ff7"}
+  ],edges:[
+    {from:"usr",to:"sel",label:"begins"},
+    {from:"sel",to:"asan",label:"ASAN selected"},
+    {from:"sel",to:"sima",label:"SIMA selected"},
+    {from:"asan",to:"phone",label:"JSON-RPC"},
+    {from:"phone",to:"poll",label:"waiting"},
+    {from:"poll",to:"adoc",label:"signature created"},
+    {from:"adoc",to:"wf3"},
+    {from:"sima",to:"full",label:"certificate"},
+    {from:"full",to:"edoc",label:"verify"},
+    {from:"edoc",to:"save",label:"saved"},
+    {from:"save",to:"wf3"}
+  ]}
+];
+
+var MERMAID_SRC=`graph TB
+    subgraph Presentation["Presentation Layer"]
+        WebClient["WebClient — ASP.NET Core 8 MVC"]
+    end
+    subgraph Application["Application Layer"]
+        AppServices["ClappDoc.Application — Services + Business Logic"]
+        Actions["ClappDoc.Actions — Workflow Conditions & Functions"]
+        Commons["ClappDoc.Commons — Shared Constants"]
+    end
+    subgraph Domain["Domain Layer"]
+        DomainModel["ClappDoc.Domain — Entities + Repositories"]
+    end
+    subgraph Infrastructure["Infrastructure Layer"]
+        Infra["ClappDoc.Infrastructure — EF Core DAOs + DbContexts"]
+        DB[(SQL Server — EF Core 8.0.2)]
+        MinIO[(MinIO — Object Storage)]
+    end
+    subgraph Integration["Integration Layer"]
+        GatewayAPI["ESDGateway.API — Inbound Receiver"]
+        GatewaySender["ESDGateway.Sender — Outbound Dispatch"]
+        eCorr["eCorrespondence — RYP Package + Crypto"]
+        MobileId["MobileIdToolkit — ASAN Signature"]
+    end
+    WebClient --> AppServices
+    AppServices --> DomainModel
+    DomainModel --> Infra
+    Infra --> DB
+    Infra --> MinIO
+    GatewayAPI --> AppServices
+    GatewaySender --> eCorr`;
+
+var TEXT_TABS={
+struct:`<span class="kw">clappdoc.backend.sln</span>
+├── <span class="type">ClappDoc.Core/</span>                    <span class="cmt"># Core domain project</span>
+│   ├── core-src/
+│   │   ├── <span class="str">ClappDoc.Application/</span>     <span class="cmt"># Services, BL, QueryServices (364 files)</span>
+│   │   ├── <span class="str">ClappDoc.Infrastructure/</span>  <span class="cmt"># EF Core DAOs, DbContexts (301 files)</span>
+│   │   └── <span class="str">ClappDoc.Domain/</span>          <span class="cmt"># Entities, Repositories (128 files)</span>
+│   ├── custom-src/                         <span class="cmt"># Project-specific extensions (198 files)</span>
+│   └── Migrations/                         <span class="cmt"># EF Core migrations (171 files)</span>
+│
+├── <span class="type">WebClient/</span>                        <span class="cmt"># ASP.NET Core 8 MVC Web App</span>
+│   ├── Areas/
+│   │   ├── <span class="str">DF/</span>                       <span class="cmt"># Document Flow (178 files)</span>
+│   │   ├── <span class="str">Catalog/</span>                  <span class="cmt"># Reference data (98 files)</span>
+│   │   ├── <span class="str">CRM/</span>                      <span class="cmt"># Organizations (33 files)</span>
+│   │   └── <span class="str">Settings/</span>                 <span class="cmt"># Settings (18 files)</span>
+│
+├── <span class="type">ClappDoc.Actions/</span>                 <span class="cmt"># Workflow rules (103 files)</span>
+├── <span class="type">ClappDoc.Commons/</span>                 <span class="cmt"># Constants (15 files)</span>
+├── <span class="type">ESDGateway.API/</span>                   <span class="cmt"># IDDA inbound receiver (34 files)</span>
+├── <span class="type">ESDGateway.Sender/</span>                <span class="cmt"># IDDA outbound dispatch (12 files)</span>
+├── <span class="type">eCorrespondence/</span>                  <span class="cmt"># Encryption + crypto (81 files)</span>
+├── <span class="type">MobileIdToolkit/</span>                  <span class="cmt"># ASAN Signature (43 files)</span>
+└── <span class="type">OrgSyncService/</span>                   <span class="cmt"># Organization sync (8 files)</span>`,
+nav:`<span class="kw">★ Add a new document type:</span>
+  <span class="num">1.</span> <span class="str">custom-src/Enums/DocTypes.cs</span> — add enum
+  <span class="num">2.</span> <span class="str">ClappDoc.Commons/FlowCodes.cs</span> — flow code
+  <span class="num">3.</span> <span class="str">ClappDoc.Commons/TransitionCodes.cs</span> — transition codes
+  <span class="num">4.</span> <span class="str">WebClient/Areas/DF/Controllers/</span> — create controller
+  <span class="num">5.</span> <span class="str">ApplicationConfig.WorkFlow.cs</span> — workflow registration
+
+<span class="kw">★ Add a new workflow transition:</span>
+  <span class="num">1.</span> <span class="str">TransitionCodes.cs</span> — transition code
+  <span class="num">2.</span> <span class="str">ClappDoc.Actions/Conditions/</span> — condition class
+  <span class="num">3.</span> <span class="str">ClappDoc.Actions/Functions/</span> — function class
+  <span class="num">4.</span> <span class="str">DocumentController</span> — DocFlowOperation()
+
+<span class="kw">★ Add a new entity:</span>
+  <span class="num">1.</span> Entity → <span class="str">ClappDoc.Domain/</span>
+  <span class="num">2.</span> DAO → <span class="str">Infrastructure/Models/</span>
+  <span class="num">3.</span> DTO + Converter → <span class="str">Application/DTO/</span>
+  <span class="num">4.</span> BusinessLogic → <span class="str">Application/BusinessLogics/</span>
+  <span class="num">5.</span> DI registration → <span class="str">ApplicationConfig.Main.cs</span>`,
+stack:`<span class="kw">Technology Stack</span>
+
+  <span class="type">.NET 8.0</span>            Runtime
+  <span class="type">ASP.NET Core MVC</span>    Web framework
+  <span class="type">EF Core 8.0.2</span>       ORM
+  <span class="type">SQL Server</span>          Primary database
+  <span class="type">DevExpress v23.2</span>    Grids, reports, PDF
+  <span class="type">AutoMapper 12</span>       ViewModel ↔ DTO mapping
+  <span class="type">Serilog + Seq</span>       Structured logging
+  <span class="type">Quartz.NET 3.0.7</span>    Background job scheduling
+  <span class="type">MinIO</span>               Object storage (attachments)
+  <span class="type">BouncyCastle</span>        RSA/AES encryption
+  <span class="type">jQuery + Bootstrap</span>  Client-side UI`,
+gotchas:`<span class="kw">⛔ CRITICAL</span>
+
+  <span class="num">1.</span> <span style="color:#ef4444">Password stored in PLAIN TEXT</span>
+  <span class="num">2.</span> <span style="color:#ef4444">IDDA signature verification DISABLED</span>
+  <span class="num">3.</span> <span style="color:#ef4444">ReadUncommitted — dirty read risk</span>
+
+<span class="kw">⚠ WARNINGS</span>
+
+  <span class="num">4.</span> <span style="color:#f59e0b">3 disabled features (Email, SignalR, watcher)</span>
+  <span class="num">5.</span> <span style="color:#f59e0b">StopAsync NullRef bug</span>
+  <span class="num">6.</span> <span style="color:#f59e0b">Connection pooling bypass</span>
+  <span class="num">7.</span> <span style="color:#f59e0b">Test entity in production</span>
+  <span class="num">8.</span> <span style="color:#f59e0b">Denormalized string fields</span>
+
+<span class="kw">ℹ INFO</span>
+
+  <span class="num">9.</span>  Code typos present
+  <span class="num">10.</span> 3 PDF converters coexist
+  <span class="num">11.</span> Dual DB support`
+};
+
+var moduleMap={};for(var i=0;i<MODULES.length;i++)moduleMap[MODULES[i].name]=MODULES[i];
+
+// ============================================================
+// STATE
+// ============================================================
+var canvas,ctx,W=0,H=0,camX=0,camY=0,zoom=1;
+var isDragging=false,dragStartX=0,dragStartY=0,dragCamX=0,dragCamY=0;
+var hoveredModule=null,selectedModule=null,currentView="tech";
+var activeLayers={deps:true};
+var animTime=0,pulsePhase=0,searchQuery="";
+var nodePositions={},textPanelOpen=false,sidebarCollapsed=false;
+var clickedEdge=null; // for highlighting arrows on click
+var edgeAlpha=0; // animated opacity for edges (0=hidden, 1=visible)
+var edgeAlphaTarget=0; // target opacity
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function renderDashboard(){
+  var h='';
+  for(var i=0;i<PROJECTS.length;i++){
+    var p=PROJECTS[i];
+    var hc=p.health<.5?'var(--red)':p.health<.7?'var(--yellow)':'var(--green)';
+    h+='<div class="dash-card" onclick="openProject('+i+')">';
+    h+='<div class="dc-tag '+(p.status==='active'?'active':'dev')+'">'+(p.status==='active'?'ACTIVE':'IN DEV')+'</div>';
+    h+='<div class="dc-name">'+p.name+'</div>';
+    h+='<div class="dc-desc">'+p.desc+'</div>';
+    h+='<div class="dc-stats"><span>Files: <b>'+p.files+'</b></span><span>Tokens: <b>'+p.tokens+'</b></span><span>Issues: <b>'+p.issues+'</b></span></div>';
+    h+='<div class="dc-bar"><div class="dc-bar-fill" style="width:'+Math.round(p.health*100)+'%;background:'+hc+'"></div></div>';
+    h+='</div>';
+  }
+  h+='<div class="dash-card add" onclick="openAddModal()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span style="font-size:13px;font-weight:600">Add Project</span></div>';
+  document.getElementById("dashGrid").innerHTML=h;
+}
+
+function openProject(idx){
+  document.getElementById("dashboard").className="dashboard hidden";
+  document.getElementById("atlasView").className="atlas-view active";
+  canvas=document.getElementById("mainCanvas");ctx=canvas.getContext("2d");
+  // Auto-collapse sidebar on mobile
+  if(window.innerWidth<=768){
+    sidebarCollapsed=true;
+    document.getElementById("techSidebar").className="sidebar collapsed";
+    document.getElementById("sbToggle").style.left="0";
+  }
+  handleResize();computeTechLayout();buildDevTree();buildBizIssues();buildLayerMenu();
+  startLoading();render();
+}
+
+function goToDashboard(){
+  document.getElementById("atlasView").className="atlas-view";
+  document.getElementById("dashboard").className="dashboard";
+  closeDetail();
+}
+
+function openAddModal(){document.getElementById("addModal").className="add-modal show";}
+function closeAddModal(){document.getElementById("addModal").className="add-modal";}
+function addProject(){
+  var n=document.getElementById("amName").value||"New Project";
+  PROJECTS.push({name:n,desc:document.getElementById("amDesc").value||"",files:0,tokens:"0",issues:0,status:"dev",health:1});
+  renderDashboard();closeAddModal();
+  document.getElementById("amName").value="";document.getElementById("amDesc").value="";document.getElementById("amRepo").value="";
+}
+
+// ============================================================
+// LAYOUT — fixed block sizes, orthogonal gaps
+// ============================================================
+function computeTechLayout(){
+  nodePositions={};
+  var layerH=110,layerGap=30,totalH=LAYERS.length*(layerH+layerGap),originY=-totalH/2;
+
+  for(var li=0;li<LAYERS.length;li++){
+    var layer=LAYERS[li];
+    var mods=MODULES.filter(function(m){return m.layer===layer.id});
+
+    if(layer.id==="ext"){
+      for(var ei=0;ei<EXTERNALS.length;ei++){
+        var ex=-(EXTERNALS.length*(BLOCK_W+20))/2+ei*(BLOCK_W+20);
+        nodePositions["ext_"+ei]={x:ex,y:originY+li*(layerH+layerGap)+35,w:BLOCK_W,h:45,ext:EXTERNALS[ei],layer:layer};
+      }
+      continue;
+    }
+
+    var totalW=mods.length*(BLOCK_W+20);
+    var sx=-totalW/2;
+    for(var k=0;k<mods.length;k++){
+      nodePositions[mods[k].name]={x:sx+k*(BLOCK_W+20),y:originY+li*(layerH+layerGap)+(layerH-BLOCK_H)/2,w:BLOCK_W,h:BLOCK_H,mod:mods[k],layer:layer};
+    }
+  }
+}
+
+function computeBizLayout(){
+  nodePositions={};
+  var bizMods=MODULES.filter(function(m){return!m.hiddenInBiz});
+  var cols=3,totalW=920,totalH=560,ox=-totalW/2,oy=-totalH/2,gap=12;
+  var rows=Math.ceil(bizMods.length/cols);
+  var cW=(totalW-(cols-1)*gap)/cols,cH=(totalH-(rows-1)*gap)/rows;
+  for(var i=0;i<bizMods.length;i++){
+    var col=i%cols,row=Math.floor(i/cols);
+    nodePositions[bizMods[i].name]={
+      x:ox+col*(cW+gap),y:oy+row*(cH+gap),w:cW,h:cH,
+      mod:bizMods[i],layer:LAYERS.find(function(l){return l.id===bizMods[i].layer})
+    };
+  }
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function handleResize(){
+  W=window.innerWidth;H=window.innerHeight;
+  var dpr=window.devicePixelRatio||2;
+  if(W<=768)dpr=Math.min(dpr,2); // cap DPR on mobile for performance
+  else dpr=Math.max(2,dpr);
+  canvas.width=W*dpr;canvas.height=H*dpr;
+  canvas.style.width=W+"px";canvas.style.height=H+"px";
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+}
+function screenToWorld(sx,sy){return{x:(sx-W/2)/zoom+camX,y:(sy-H/2)/zoom+camY};}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();}
+function hexA(hex,a){var r=parseInt(hex.substr(1,2),16),g=parseInt(hex.substr(3,2),16),b=parseInt(hex.substr(5,2),16);return"rgba("+r+","+g+","+b+","+a+")";}
+function riskColor(v){if(v<.3)return"#10b981";if(v<.5)return"#84cc16";if(v<.65)return"#f59e0b";if(v<.8)return"#f97316";return"#ef4444";}
+function countGotchas(n){var c=0;for(var i=0;i<GOTCHAS.length;i++)if(GOTCHAS[i].module===n)c++;var m=moduleMap[n];if(m&&m.warn)c++;if(m&&m.subs)for(var j=0;j<m.subs.length;j++)if(m.subs[j].warn)c++;return c;}
+function wrapText(context,text,x,y,maxWidth,lineHeight){
+  var words=text.split(' '),line='',lines=[];
+  for(var n=0;n<words.length;n++){
+    var test=line+words[n]+' ';
+    if(context.measureText(test).width>maxWidth&&n>0){lines.push(line.trim());line=words[n]+' ';}
+    else line=test;
+  }
+  lines.push(line.trim());
+  var startY=y-((lines.length-1)*lineHeight)/2;
+  for(var i=0;i<lines.length;i++)context.fillText(lines[i],x,startY+i*lineHeight);
+  return lines.length;
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function render(){
+  if(!ctx)return;
+  animTime+=.016;pulsePhase=(Math.sin(animTime*2)+1)/2;
+
+  // Lerp edge visibility
+  edgeAlphaTarget=selectedModule?1:0;
+  edgeAlpha+=(edgeAlphaTarget-edgeAlpha)*.12; // smooth transition
+  if(edgeAlpha<.005)edgeAlpha=0;
+  if(edgeAlpha>.995)edgeAlpha=1;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle="#f8f9fc";ctx.fillRect(0,0,W,H);
+
+  var gs=40*zoom;
+  if(gs>=8){var gox=(-camX*zoom+W/2)%gs,goy=(-camY*zoom+H/2)%gs;ctx.fillStyle="rgba(200,205,218,.3)";
+    for(var gx=gox;gx<W;gx+=gs)for(var gy=goy;gy<H;gy+=gs){ctx.beginPath();ctx.arc(gx,gy,.6,0,Math.PI*2);ctx.fill();}}
+
+  ctx.save();ctx.translate(W/2,H/2);ctx.scale(zoom,zoom);ctx.translate(-camX,-camY);
+  if(currentView==="biz")renderBiz();else renderTech();
+
+  // Heatmap overlay — intense, highly visible heat zones
+  if(activeLayers.git||activeLayers.debt){
+    for(var k in nodePositions){var pos=nodePositions[k];if(!pos.mod)continue;
+      var val=activeLayers.git?(pos.mod.gitActivity||0):pos.mod.complexity;
+      var r=Math.max(pos.w,pos.h)*(0.8+val*0.9),cx=pos.x+pos.w/2,cy=pos.y+pos.h/2;
+      var c=val<.3?[16,185,129]:val<.5?[132,204,22]:val<.65?[245,158,11]:val<.8?[249,115,22]:[239,68,68];
+
+      // Strong inner glow
+      var grad=ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+      grad.addColorStop(0,"rgba("+c[0]+","+c[1]+","+c[2]+","+(0.4+val*0.25)+")");
+      grad.addColorStop(0.3,"rgba("+c[0]+","+c[1]+","+c[2]+","+(0.2+val*0.15)+")");
+      grad.addColorStop(0.6,"rgba("+c[0]+","+c[1]+","+c[2]+","+(0.08+val*0.06)+")");
+      grad.addColorStop(1,"rgba("+c[0]+","+c[1]+","+c[2]+",0)");
+      ctx.fillStyle=grad;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+
+      // Extra-strong colored shadow on the block itself
+      ctx.save();
+      ctx.shadowColor="rgba("+c[0]+","+c[1]+","+c[2]+","+(0.35+val*0.35)+")";
+      ctx.shadowBlur=(20+val*30)/zoom;
+      ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
+      ctx.fillStyle="rgba("+c[0]+","+c[1]+","+c[2]+","+(0.06+val*0.08)+")";
+      roundRect(ctx,pos.x,pos.y,pos.w,pos.h,8);ctx.fill();
+      // Second pass for stronger glow
+      ctx.shadowBlur=(12+val*20)/zoom;
+      ctx.shadowColor="rgba("+c[0]+","+c[1]+","+c[2]+","+(0.25+val*0.3)+")";
+      roundRect(ctx,pos.x,pos.y,pos.w,pos.h,8);ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();requestAnimationFrame(render);
+}
+
+// ============================================================
+// TECH RENDER — orthogonal arrows, fixed blocks
+// ============================================================
+function renderTech(){
+  var layerH=110,layerGap=30,totalH=LAYERS.length*(layerH+layerGap),originY=-totalH/2;
+
+  // Layer bands
+  for(var li=0;li<LAYERS.length;li++){
+    var layer=LAYERS[li],ly=originY+li*(layerH+layerGap);
+    ctx.fillStyle=hexA(layer.color,.035);roundRect(ctx,-560,ly,1120,layerH,10);ctx.fill();
+    ctx.strokeStyle=hexA(layer.color,.08);ctx.lineWidth=1/zoom;ctx.setLineDash([6/zoom,4/zoom]);
+    roundRect(ctx,-560,ly,1120,layerH,10);ctx.stroke();ctx.setLineDash([]);
+    // Layer label — prominent, dark, heavy weight
+    ctx.font="800 "+Math.max(13/zoom,9)+"px 'DM Sans',sans-serif";
+    ctx.fillStyle=hexA(layer.color,.65);ctx.textAlign="left";ctx.textBaseline="top";
+    ctx.fillText(layer.name.toUpperCase(),-548,ly+8);
+    // Subtle underline accent
+    var labelW=ctx.measureText(layer.name.toUpperCase()).width;
+    ctx.fillStyle=hexA(layer.color,.18);
+    ctx.fillRect(-548,ly+8+Math.max(14/zoom,10)+2,labelW,2/zoom);
+  }
+
+  // Dependency arrows — hidden by default, visible on block selection with smooth transition
+  if(activeLayers.deps&&edgeAlpha>0.005){
+    // Global alpha for smooth fade in/out
+    ctx.save();
+    ctx.globalAlpha=edgeAlpha;
+    // Collect all block rects for collision avoidance
+    var blockRects=[];
+    for(var bk in nodePositions){var bp=nodePositions[bk];blockRects.push({x:bp.x,y:bp.y,w:bp.w,h:bp.h,key:bk});}
+
+    // Pre-collect all edges with their source/target info for offset calculation
+    var allEdges=[];
+    for(var i=0;i<MODULES.length;i++){
+      var mod=MODULES[i];if(!mod.deps)continue;
+      var fp=nodePositions[mod.name];if(!fp)continue;
+      for(var j=0;j<mod.deps.length;j++){
+        var tp=nodePositions[mod.deps[j]];if(!tp)continue;
+        allEdges.push({src:mod.name,tgt:mod.deps[j],fp:fp,tp:tp,id:mod.name+"→"+mod.deps[j]});
+      }
+    }
+
+    // Group edges sharing the same midY band for offset
+    var edgeChannels={};
+
+    for(var ei=0;ei<allEdges.length;ei++){
+      var E=allEdges[ei],fp=E.fp,tp=E.tp;
+      var edgeId=E.id;
+      var isClicked=clickedEdge===edgeId;
+      var isActive=selectedModule&&(selectedModule.name===E.src||selectedModule.name===E.tgt);
+      var highlight=isClicked||isActive;
+
+      // --- Dynamic handle selection: pick nearest side ---
+      var sCx=fp.x+fp.w/2,sCy=fp.y+fp.h/2;
+      var tCx=tp.x+tp.w/2,tCy=tp.y+tp.h/2;
+      var dx=tCx-sCx,dy=tCy-sCy;
+
+      var sx,sy,tx,ty,srcSide,tgtSide;
+
+      // Determine primary direction
+      if(Math.abs(dy)>Math.abs(dx)){
+        // Vertical dominant
+        if(dy>0){
+          // Target is below source
+          sx=sCx;sy=fp.y+fp.h; srcSide='bottom';
+          tx=tCx;ty=tp.y;       tgtSide='top';
+        } else {
+          // Target is above source
+          sx=sCx;sy=fp.y;       srcSide='top';
+          tx=tCx;ty=tp.y+tp.h;  tgtSide='bottom';
+        }
+      } else {
+        // Horizontal dominant
+        if(dx>0){
+          sx=fp.x+fp.w;sy=sCy; srcSide='right';
+          tx=tp.x;ty=tCy;       tgtSide='left';
+        } else {
+          sx=fp.x;sy=sCy;       srcSide='left';
+          tx=tp.x+tp.w;ty=tCy;  tgtSide='right';
+        }
+      }
+
+      // --- Compute channel key for parallel edge offset ---
+      var chanKey=Math.round(sy)+":"+Math.round(ty);
+      if(!edgeChannels[chanKey])edgeChannels[chanKey]=0;
+      var channelOffset=edgeChannels[chanKey]*6;
+      edgeChannels[chanKey]++;
+
+      // --- Build orthogonal path segments avoiding blocks ---
+      var path=[];
+      var GUTTER=14; // spacing from block edges
+
+      if(srcSide==='bottom'&&tgtSide==='top'){
+        // Standard top-to-bottom: down, horizontal in gutter, down
+        var midY=(sy+ty)/2+channelOffset;
+        // Clamp midY to stay in the gutter between layers
+        var minGutterY=sy+GUTTER;
+        var maxGutterY=ty-GUTTER;
+        if(midY<minGutterY)midY=minGutterY;
+        if(midY>maxGutterY)midY=maxGutterY;
+        path=[{x:sx,y:sy},{x:sx,y:midY},{x:tx,y:midY},{x:tx,y:ty}];
+      } else if(srcSide==='top'&&tgtSide==='bottom'){
+        // Bottom-to-top: up, horizontal in gutter, up
+        var midY2=(sy+ty)/2-channelOffset;
+        var minG2=ty+GUTTER;
+        var maxG2=sy-GUTTER;
+        if(midY2>maxG2)midY2=maxG2;
+        if(midY2<minG2)midY2=minG2;
+        path=[{x:sx,y:sy},{x:sx,y:midY2},{x:tx,y:midY2},{x:tx,y:ty}];
+      } else if(srcSide==='right'&&tgtSide==='left'){
+        // Left-to-right: right, vertical in gutter, right
+        var midX=(sx+tx)/2+channelOffset;
+        path=[{x:sx,y:sy},{x:midX,y:sy},{x:midX,y:ty},{x:tx,y:ty}];
+      } else if(srcSide==='left'&&tgtSide==='right'){
+        // Right-to-left
+        var midX2=(sx+tx)/2-channelOffset;
+        path=[{x:sx,y:sy},{x:midX2,y:sy},{x:midX2,y:ty},{x:tx,y:ty}];
+      } else {
+        // Fallback: two-segment with midpoint
+        var mx=(sx+tx)/2+channelOffset,my=(sy+ty)/2;
+        path=[{x:sx,y:sy},{x:mx,y:sy},{x:mx,y:ty},{x:tx,y:ty}];
+      }
+
+      // --- Check if horizontal segment crosses any block; if so, reroute around it ---
+      if(path.length===4){
+        var hY=path[1].y;
+        var hX1=Math.min(path[1].x,path[2].x),hX2=Math.max(path[1].x,path[2].x);
+        // Only check the horizontal middle segment (index 1→2)
+        if(Math.abs(path[1].y-path[2].y)<1){
+          for(var bi=0;bi<blockRects.length;bi++){
+            var br=blockRects[bi];
+            // Skip source and target blocks
+            if(br.key===E.src||br.key===E.tgt)continue;
+            // Check if horizontal segment crosses this block
+            if(hY>br.y-2&&hY<br.y+br.h+2&&hX2>br.x-2&&hX1<br.x+br.w+2){
+              // Reroute: shift midY above or below the blocking rect
+              var above=br.y-GUTTER;
+              var below=br.y+br.h+GUTTER;
+              // Pick whichever is closer to current midY
+              var newMidY=(Math.abs(hY-above)<Math.abs(hY-below))?above:below;
+              path[1].y=newMidY;path[2].y=newMidY;
+              break; // fix one collision per edge (sufficient for this layout)
+            }
+          }
+        }
+      }
+
+      // --- Styling: connected edges bold, non-connected ghostly ---
+      var strokeColor=isClicked?"#4f8ff7":isActive?"#4f8ff7":"#94a3b8";
+      var strokeAlpha=isClicked?1:isActive?.8:.08;
+      var lineW=isClicked?3.5:isActive?2.8:1;
+
+      ctx.beginPath();
+      ctx.moveTo(path[0].x,path[0].y);
+      for(var pi=1;pi<path.length;pi++) ctx.lineTo(path[pi].x,path[pi].y);
+      ctx.strokeStyle=hexA(strokeColor,strokeAlpha);
+      ctx.lineWidth=lineW/zoom;
+      ctx.stroke();
+
+      // --- Arrowhead (only for connected edges) ---
+      if(isActive||isClicked){
+      var lastSeg={x:path[path.length-1].x-path[path.length-2].x,y:path[path.length-1].y-path[path.length-2].y};
+      var arrLen=6/zoom,arrW=4/zoom;
+      var ax=path[path.length-1].x,ay=path[path.length-1].y;
+      ctx.beginPath();
+      if(Math.abs(lastSeg.y)>Math.abs(lastSeg.x)){
+        var dir=lastSeg.y>0?1:-1;
+        ctx.moveTo(ax,ay);ctx.lineTo(ax-arrW,ay-arrLen*dir);ctx.lineTo(ax+arrW,ay-arrLen*dir);
+      } else {
+        var dir2=lastSeg.x>0?1:-1;
+        ctx.moveTo(ax,ay);ctx.lineTo(ax-arrLen*dir2,ay-arrW);ctx.lineTo(ax-arrLen*dir2,ay+arrW);
+      }
+      ctx.closePath();
+      ctx.fillStyle=hexA(strokeColor,Math.min(1,strokeAlpha+.2));
+      ctx.fill();
+      }
+    }
+    ctx.restore(); // restore globalAlpha
+  }
+
+  // Nodes
+  for(var key in nodePositions){
+    var pos=nodePositions[key];
+    if(pos.ext){
+      var isEH=hoveredModule&&hoveredModule===pos.ext;
+      ctx.fillStyle=hexA("#ef4444",isEH?.14:.06);ctx.strokeStyle=hexA("#ef4444",isEH?.4:.16);ctx.lineWidth=1/zoom;
+      roundRect(ctx,pos.x,pos.y,pos.w,pos.h,7);ctx.fill();ctx.stroke();
+      if(zoom>.3){ctx.save();ctx.beginPath();ctx.rect(pos.x+4,pos.y,pos.w-8,pos.h);ctx.clip();
+        ctx.font="600 "+Math.max(9,10/zoom)+"px 'DM Sans',sans-serif";ctx.fillStyle=hexA("#ef4444",.7);ctx.textAlign="center";ctx.textBaseline="middle";
+        wrapText(ctx,pos.ext.name,pos.x+pos.w/2,pos.y+pos.h/2-3,pos.w-10,12);
+        ctx.font="400 "+Math.max(7,8/zoom)+"px 'IBM Plex Mono',monospace";ctx.fillStyle=hexA("#ef4444",.4);
+        ctx.fillText(pos.ext.desc,pos.x+pos.w/2,pos.y+pos.h/2+12);ctx.restore();}
+      continue;
+    }
+
+    var module=pos.mod;
+    var isH=hoveredModule&&hoveredModule.name===module.name;
+    var isS=selectedModule&&selectedModule.name===module.name;
+    var isF=searchQuery&&module.name.toLowerCase().indexOf(searchQuery)===-1;
+    var alpha=isF?.06:1;
+    var fillC=hexA(module.color,alpha*.08),strokeC=hexA(module.color,alpha*.3),lw2=1;
+    if(isH){fillC=hexA("#4f8ff7",.12);strokeC="#4f8ff7";lw2=2;}
+    if(isS){fillC=hexA("#4f8ff7",.16);strokeC="#4f8ff7";lw2=2.5;}
+    if((isH||isS)&&!isF){ctx.shadowColor="rgba(79,143,247,.18)";ctx.shadowBlur=12/zoom;ctx.shadowOffsetY=2/zoom;}
+    ctx.fillStyle=fillC;ctx.strokeStyle=strokeC;ctx.lineWidth=lw2/zoom;
+    roundRect(ctx,pos.x,pos.y,pos.w,pos.h,8);ctx.fill();ctx.stroke();
+    ctx.shadowColor="transparent";ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+
+    var bv=activeLayers.git?(module.gitActivity||0):module.complexity;
+    ctx.fillStyle=hexA(riskColor(bv),alpha*.55);ctx.fillRect(pos.x+1,pos.y+1,(pos.w-2)*bv,3);
+
+    var gc=countGotchas(module.name);
+    if(gc>0&&!isF){ctx.beginPath();ctx.arc(pos.x+pos.w-9,pos.y+9,6,0,Math.PI*2);ctx.fillStyle="#ef4444";ctx.fill();ctx.font="700 8px 'DM Sans',sans-serif";ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(gc,pos.x+pos.w-9,pos.y+9);}
+
+    if(zoom>.3){
+      ctx.save();ctx.beginPath();ctx.rect(pos.x+5,pos.y+8,pos.w-10,pos.h-10);ctx.clip();
+      ctx.font="600 "+Math.max(10,Math.min(12,12/zoom))+"px 'DM Sans',sans-serif";
+      ctx.fillStyle=hexA("#1e293b",alpha*.85);ctx.textAlign="center";ctx.textBaseline="middle";
+      wrapText(ctx,module.name,pos.x+pos.w/2,pos.y+pos.h/2-6,pos.w-14,13);
+      ctx.font="400 "+Math.max(8,9/zoom)+"px 'IBM Plex Mono',monospace";
+      ctx.fillStyle=hexA("#64748b",alpha*.6);
+      ctx.fillText(module.files+"f · "+Math.round(module.tokens/1000)+"k",pos.x+pos.w/2,pos.y+pos.h/2+14);
+      ctx.restore();
+    }
+  }
+}
+
+// ============================================================
+// BIZ RENDER
+// ============================================================
+function renderBiz(){
+  for(var key in nodePositions){
+    var pos=nodePositions[key];if(!pos.mod)continue;
+    var mod=pos.mod,rc=riskColor(mod.complexity);
+    var isH=hoveredModule&&hoveredModule.name===mod.name,isS=selectedModule&&selectedModule.name===mod.name;
+    ctx.fillStyle=hexA(rc,.16);roundRect(ctx,pos.x,pos.y,pos.w,pos.h,10);ctx.fill();
+    ctx.strokeStyle=hexA(rc,.4);ctx.lineWidth=2/zoom;roundRect(ctx,pos.x,pos.y,pos.w,pos.h,10);ctx.stroke();
+    if(isH||isS){ctx.strokeStyle=hexA("#1e293b",.8);ctx.lineWidth=(isS?3:1.5)/zoom;roundRect(ctx,pos.x,pos.y,pos.w,pos.h,10);ctx.stroke();}
+    var gc=countGotchas(mod.name);
+    if(gc>0){ctx.beginPath();ctx.arc(pos.x+pos.w-13,pos.y+13,9,0,Math.PI*2);ctx.fillStyle="#ef4444";ctx.fill();ctx.font="700 11px 'DM Sans',sans-serif";ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(gc,pos.x+pos.w-13,pos.y+13);}
+    if(zoom>.3){
+      ctx.save();ctx.beginPath();ctx.rect(pos.x+8,pos.y+8,pos.w-16,pos.h-10);ctx.clip();
+      ctx.font="700 "+Math.max(13,15/zoom)+"px 'DM Sans',sans-serif";ctx.fillStyle=hexA("#1e293b",.9);ctx.textAlign="center";ctx.textBaseline="middle";
+      wrapText(ctx,mod.bizName||mod.name,pos.x+pos.w/2,pos.y+pos.h/2-20,pos.w-20,16);
+      ctx.font="400 "+Math.max(10,11/zoom)+"px 'DM Sans',sans-serif";ctx.fillStyle=hexA("#64748b",.7);
+      ctx.fillText(mod.files+" files · maintenance risk "+Math.round(mod.complexity*100)+"%",pos.x+pos.w/2,pos.y+pos.h/2+2);
+      var weeks=mod.gitWeeks||[];if(weeks.length){
+        var maxW=Math.max.apply(null,weeks)||1,barW=(pos.w-60)/weeks.length,chartY=pos.y+pos.h/2+14;
+        for(var wi=0;wi<weeks.length;wi++){var bh=Math.max(1,(weeks[wi]/maxW)*18);ctx.fillStyle=hexA(riskColor(weeks[wi]/maxW),.6);ctx.fillRect(pos.x+30+wi*(barW+1),chartY+18-bh,barW,bh);}
+        ctx.font="500 "+Math.max(8,9/zoom)+"px 'IBM Plex Mono',monospace";ctx.fillStyle=hexA("#64748b",.5);
+        ctx.fillText(mod.gitCommits+" commits · "+mod.gitContributors+" devs",pos.x+pos.w/2,chartY+32);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+// (minimap removed)
+
+// ============================================================
+// MOUSE
+// ============================================================
+function initMouse(){
+  canvas.addEventListener("mousedown",function(e){if(e.button===0){isDragging=true;dragStartX=e.clientX;dragStartY=e.clientY;dragCamX=camX;dragCamY=camY;}});
+  canvas.addEventListener("mousemove",function(e){
+    if(isDragging){camX=dragCamX-(e.clientX-dragStartX)/zoom;camY=dragCamY-(e.clientY-dragStartY)/zoom;return;}
+    var w=screenToWorld(e.clientX,e.clientY);hoveredModule=null;
+    for(var k in nodePositions){var p=nodePositions[k];if(w.x>=p.x&&w.x<=p.x+p.w&&w.y>=p.y&&w.y<=p.y+p.h){hoveredModule=p.mod||p.ext||null;break;}}
+    var tip=document.getElementById("tooltip");
+    if(hoveredModule&&hoveredModule.files){
+      tip.style.display="block";tip.style.left=Math.min(e.clientX+14,W-320)+"px";tip.style.top=(e.clientY-8)+"px";
+      document.getElementById("tipName").textContent=(currentView==="biz"?hoveredModule.bizName:hoveredModule.name);
+      document.getElementById("tipInfo").textContent=hoveredModule.files+" files · "+Math.round(hoveredModule.tokens/1000)+"k tokens\n"+hoveredModule.gitCommits+" commits · "+hoveredModule.gitContributors+" developers";
+      document.getElementById("tipFill").style.width=Math.round(hoveredModule.complexity*100)+"%";document.getElementById("tipFill").style.background=riskColor(hoveredModule.complexity);
+      canvas.style.cursor="pointer";
+    } else if(hoveredModule&&hoveredModule.desc){
+      tip.style.display="block";tip.style.left=Math.min(e.clientX+14,W-320)+"px";tip.style.top=(e.clientY-8)+"px";
+      document.getElementById("tipName").textContent=hoveredModule.name;document.getElementById("tipInfo").textContent=hoveredModule.desc;document.getElementById("tipFill").style.width="0";canvas.style.cursor="pointer";
+    } else {tip.style.display="none";canvas.style.cursor="grab";}
+  });
+  canvas.addEventListener("mouseup",function(){isDragging=false;});
+  canvas.addEventListener("mouseleave",function(){isDragging=false;hoveredModule=null;document.getElementById("tooltip").style.display="none";});
+  canvas.addEventListener("wheel",function(e){e.preventDefault();var f=e.deltaY>0?.9:1.1;var nz=Math.max(.12,Math.min(5,zoom*f));var wb=screenToWorld(e.clientX,e.clientY);zoom=nz;var wa=screenToWorld(e.clientX,e.clientY);camX-=(wa.x-wb.x);camY-=(wa.y-wb.y);document.getElementById("zoomLevel").textContent=Math.round(zoom*100)+"%";},{passive:false});
+  canvas.addEventListener("click",function(e){
+    if(hoveredModule&&hoveredModule.files){selectModule(hoveredModule);clickedEdge=null;return;}
+    // Check if click is near an edge (dynamic routing)
+    var w=screenToWorld(e.clientX,e.clientY);
+    var hitEdge=null;
+    var HIT_DIST=10;
+    for(var i=0;i<MODULES.length;i++){var mod=MODULES[i];if(!mod.deps)continue;var fp=nodePositions[mod.name];if(!fp)continue;
+      for(var j=0;j<mod.deps.length;j++){var tp=nodePositions[mod.deps[j]];if(!tp)continue;
+        // Reconstruct path handles
+        var sCx=fp.x+fp.w/2,sCy=fp.y+fp.h/2,tCx=tp.x+tp.w/2,tCy=tp.y+tp.h/2;
+        var ddx=tCx-sCx,ddy=tCy-sCy;
+        var esx,esy,etx,ety;
+        if(Math.abs(ddy)>Math.abs(ddx)){
+          if(ddy>0){esx=sCx;esy=fp.y+fp.h;etx=tCx;ety=tp.y;}
+          else{esx=sCx;esy=fp.y;etx=tCx;ety=tp.y+tp.h;}
+        } else {
+          if(ddx>0){esx=fp.x+fp.w;esy=sCy;etx=tp.x;ety=tCy;}
+          else{esx=fp.x;esy=sCy;etx=tp.x+tp.w;ety=tCy;}
+        }
+        var emY=(esy+ety)/2;
+        // Check 3 segments: vertical1, horizontal, vertical2
+        if(Math.abs(w.x-esx)<HIT_DIST&&w.y>Math.min(esy,emY)-5&&w.y<Math.max(esy,emY)+5){hitEdge=mod.name+"→"+mod.deps[j];break;}
+        if(Math.abs(w.y-emY)<HIT_DIST&&w.x>Math.min(esx,etx)-5&&w.x<Math.max(esx,etx)+5){hitEdge=mod.name+"→"+mod.deps[j];break;}
+        if(Math.abs(w.x-etx)<HIT_DIST&&w.y>Math.min(emY,ety)-5&&w.y<Math.max(emY,ety)+5){hitEdge=mod.name+"→"+mod.deps[j];break;}
+      }if(hitEdge)break;}
+    clickedEdge=hitEdge;
+    if(!hoveredModule&&!hitEdge)closeDetail();
+  });
+
+  // ===== TOUCH EVENTS (Mobile) =====
+  var touchStartX=0,touchStartY=0,touchCamX=0,touchCamY=0,isTouchDrag=false,touchMoved=false;
+  var lastPinchDist=0,isPinching=false;
+
+  canvas.addEventListener("touchstart",function(e){
+    e.preventDefault();
+    if(e.touches.length===2){
+      isPinching=true;isTouchDrag=false;
+      var dx=e.touches[0].clientX-e.touches[1].clientX;
+      var dy=e.touches[0].clientY-e.touches[1].clientY;
+      lastPinchDist=Math.sqrt(dx*dx+dy*dy);
+      return;
+    }
+    if(e.touches.length===1){
+      isTouchDrag=true;isPinching=false;touchMoved=false;
+      touchStartX=e.touches[0].clientX;touchStartY=e.touches[0].clientY;
+      touchCamX=camX;touchCamY=camY;
+    }
+  },{passive:false});
+
+  canvas.addEventListener("touchmove",function(e){
+    e.preventDefault();
+    if(isPinching&&e.touches.length===2){
+      var dx=e.touches[0].clientX-e.touches[1].clientX;
+      var dy=e.touches[0].clientY-e.touches[1].clientY;
+      var dist=Math.sqrt(dx*dx+dy*dy);
+      var cx=(e.touches[0].clientX+e.touches[1].clientX)/2;
+      var cy=(e.touches[0].clientY+e.touches[1].clientY)/2;
+      if(lastPinchDist>0){
+        var scale=dist/lastPinchDist;
+        var wb=screenToWorld(cx,cy);
+        zoom=Math.max(.12,Math.min(5,zoom*scale));
+        var wa=screenToWorld(cx,cy);
+        camX-=(wa.x-wb.x);camY-=(wa.y-wb.y);
+        document.getElementById("zoomLevel").textContent=Math.round(zoom*100)+"%";
+      }
+      lastPinchDist=dist;
+      return;
+    }
+    if(isTouchDrag&&e.touches.length===1){
+      var dx2=e.touches[0].clientX-touchStartX;
+      var dy2=e.touches[0].clientY-touchStartY;
+      if(Math.abs(dx2)>3||Math.abs(dy2)>3)touchMoved=true;
+      camX=touchCamX-dx2/zoom;camY=touchCamY-dy2/zoom;
+    }
+  },{passive:false});
+
+  canvas.addEventListener("touchend",function(e){
+    if(!touchMoved&&!isPinching&&e.changedTouches.length===1){
+      // Tap — simulate click to select module
+      var tx=e.changedTouches[0].clientX,ty=e.changedTouches[0].clientY;
+      var w=screenToWorld(tx,ty);
+      var tapped=null;
+      for(var k in nodePositions){var p=nodePositions[k];
+        if(w.x>=p.x&&w.x<=p.x+p.w&&w.y>=p.y&&w.y<=p.y+p.h){tapped=p.mod;break;}}
+      if(tapped&&tapped.files){selectModule(tapped);clickedEdge=null;}
+      else{closeDetail();}
+    }
+    isTouchDrag=false;isPinching=false;lastPinchDist=0;touchMoved=false;
+  });
+}
+
+// ============================================================
+// VIEW SWITCHING
+// ============================================================
+function switchView(v){
+  currentView=v;
+  document.getElementById("tabTech").className="vtab"+(v==="tech"?" active":"");
+  document.getElementById("tabBiz").className="vtab"+(v==="biz"?" active":"");
+  document.getElementById("techSidebar").style.display=v==="tech"?"flex":"none";
+  document.getElementById("sbToggle").style.display=v==="tech"?"grid":"none";
+  document.getElementById("bizSidebar").className="biz-sidebar"+(v==="biz"?" show":"");
+  document.getElementById("searchBoxWrap").style.display=v==="tech"?"flex":"none";
+  document.getElementById("heatLegend").className="heatmap-legend"+(v==="biz"?" show":"");
+
+  if(v==="tech"){computeTechLayout();buildLayerMenu();}
+  else{computeBizLayout();buildBizLayerMenu();}
+  camX=0;camY=0;zoom=1;document.getElementById("zoomLevel").textContent="100%";closeDetail();clickedEdge=null;
+}
+
+// ============================================================
+// SIDEBAR TOGGLE
+// ============================================================
+function toggleSidebar(){
+  sidebarCollapsed=!sidebarCollapsed;
+  var sb=document.getElementById("techSidebar");
+  var tog=document.getElementById("sbToggle");
+  sb.className="sidebar"+(sidebarCollapsed?" collapsed":"");
+  var isMobile=window.innerWidth<=768;
+  if(isMobile){
+    tog.style.left=sidebarCollapsed?"0":"auto";
+    tog.style.right=sidebarCollapsed?"auto":"10px";
+  }else{
+    tog.style.left=(sidebarCollapsed?0:parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w')))+"px";
+    tog.style.right="auto";
+  }
+}
+
+// ============================================================
+// LAYER MENU
+// ============================================================
+document.getElementById("layerToggle").addEventListener("click",function(){document.getElementById("layerMenu").classList.toggle("show");});
+document.addEventListener("click",function(e){if(!document.querySelector(".layer-ctrl").contains(e.target))document.getElementById("layerMenu").classList.remove("show");});
+
+function buildLayerMenu(){activeLayers={deps:true};buildLM([{id:"deps",label:"Dependencies",on:true},{id:"debt",label:"Tech Debt Heatmap"},{id:"git",label:"Git Activity Heatmap"}]);}
+function buildBizLayerMenu(){activeLayers={git:true};buildLM([{id:"git",label:"Activity Heatmap",on:true},{id:"debt",label:"Maintenance Risk Heatmap"}]);}
+function buildLM(items){var h='<div class="lm-head">Map Layers</div><div class="lm-body">';for(var i=0;i<items.length;i++){var it=items[i],on=activeLayers[it.id];h+='<div class="lm-item'+(on?' on':'')+'" data-layer="'+it.id+'" onclick="toggleLayer(this)"><div class="lm-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg></div>'+it.label+'</div>';}h+='</div>';document.getElementById("layerMenu").innerHTML=h;}
+function toggleLayer(el){var id=el.getAttribute("data-layer");if(el.className.indexOf("on")!==-1){el.className="lm-item";delete activeLayers[id];}else{el.className="lm-item on";activeLayers[id]=true;}}
+
+// ============================================================
+// FLOWS
+// ============================================================
+function openFlowModal(idx){
+  document.getElementById("flowModal").className="flow-modal show";
+  var tabs="";for(var i=0;i<FLOW_DIAGRAMS.length;i++)tabs+='<div class="fm-tab'+(i===idx?' active':'')+'" onclick="switchFlow('+i+')">'+FLOW_DIAGRAMS[i].name+'</div>';
+  document.getElementById("flowTabs").innerHTML=tabs;renderFlowSVG(idx);
+}
+function switchFlow(idx){var tabs=document.querySelectorAll(".fm-tab");for(var i=0;i<tabs.length;i++)tabs[i].className="fm-tab"+(i===idx?" active":"");renderFlowSVG(idx);}
+function closeFlowModal(){document.getElementById("flowModal").className="flow-modal";}
+
+function renderFlowSVG(idx){
+  var d=FLOW_DIAGRAMS[idx],nw=BLOCK_W,nh=42,nodeMap={};
+  for(var i=0;i<d.nodes.length;i++)nodeMap[d.nodes[i].id]=d.nodes[i];
+  var svgW=820,svgH=620;
+  var svg='<svg class="flow-svg" width="'+svgW+'" height="'+svgH+'" viewBox="0 0 '+svgW+' '+svgH+'" xmlns="http://www.w3.org/2000/svg">';
+  svg+='<defs><marker id="ah" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto"><polygon points="0 0,10 3.5,0 7" fill="#4f8ff7"/></marker></defs>';
+  for(var e=0;e<d.edges.length;e++){
+    var edge=d.edges[e],fn=nodeMap[edge.from],tn=nodeMap[edge.to];if(!fn||!tn)continue;
+    var fx=fn.x+nw/2,fy=fn.y+nh,tx=tn.x+nw/2,ty=tn.y;
+    if(Math.abs(fn.y-tn.y)<50){fx=fn.x+nw;fy=fn.y+nh/2;tx=tn.x;ty=tn.y+nh/2;
+      svg+='<path d="M'+fx+' '+fy+' C'+(fx+35)+' '+fy+' '+(tx-35)+' '+ty+' '+tx+' '+ty+'" fill="none" stroke="#4f8ff7" stroke-width="2" opacity=".45" marker-end="url(#ah)"/>';
+    } else {var my=(fy+ty)/2;svg+='<path d="M'+fx+' '+fy+' L'+fx+' '+my+' L'+tx+' '+my+' L'+tx+' '+ty+'" fill="none" stroke="#4f8ff7" stroke-width="2" opacity=".45" marker-end="url(#ah)"/>';}
+    if(edge.label){var lx=(fx+tx)/2,ly=(fy+ty)/2-6;svg+='<text x="'+lx+'" y="'+ly+'" text-anchor="middle" font-size="10" fill="#6b7280" font-family="IBM Plex Mono,monospace">'+edge.label+'</text>';}
+  }
+  for(var n=0;n<d.nodes.length;n++){
+    var nd=d.nodes[n];
+    svg+='<rect x="'+nd.x+'" y="'+nd.y+'" width="'+nw+'" height="'+nh+'" rx="8" ry="8" fill="'+hexA(nd.color,.12)+'" stroke="'+hexA(nd.color,.45)+'" stroke-width="2"/>';
+    svg+='<text x="'+(nd.x+nw/2)+'" y="'+(nd.y+nh/2+4)+'" text-anchor="middle" font-size="12" font-weight="600" fill="'+hexA(nd.color,.9)+'" font-family="DM Sans,sans-serif">'+nd.label+'</text>';
+  }
+  svg+='</svg>';document.getElementById("flowCanvas").innerHTML=svg;
+}
+
+// ============================================================
+// MODULE SELECTION
+// ============================================================
+function selectModule(mod){
+  selectedModule=mod;
+  document.getElementById("detailTitle").textContent=currentView==="biz"?(mod.bizName||mod.name):mod.name;
+  var cc=mod.complexity<.4?"var(--green)":mod.complexity<.65?"var(--yellow)":"var(--red)";
+  var layer=LAYERS.find(function(l){return l.id===mod.layer});
+  var isBiz=currentView==="biz";
+  var h='';
+  if(mod.bizName)h+='<div class="dp-row"><span class="dp-row-l">'+(isBiz?"Component":"Business name")+'</span><span class="dp-row-v" style="color:var(--accent)">'+mod.bizName+'</span></div>';
+  h+='<div class="dp-row"><span class="dp-row-l">Layer</span><span class="dp-row-v" style="color:'+(layer?layer.color:"#999")+'">'+(layer?layer.name:"—")+'</span></div>';
+  h+='<div class="dp-row"><span class="dp-row-l">Files</span><span class="dp-row-v">'+mod.files+'</span></div>';
+  h+='<div class="dp-row"><span class="dp-row-l">Tokens</span><span class="dp-row-v">'+Math.round(mod.tokens/1000)+'k</span></div>';
+  h+='<div class="dp-row"><span class="dp-row-l">'+(isBiz?"Maintenance Risk":"Complexity")+'</span><span class="dp-row-v" style="color:'+cc+'">'+Math.round(mod.complexity*100)+'%</span></div>';
+
+  // Git activity
+  var weeks=mod.gitWeeks||[],devIds=mod.gitDevs||[];
+  if(weeks.length){
+    var maxW=Math.max.apply(null,weeks)||1;
+    var today=new Date(2026,1,21);
+    h+='<div class="git-section"><div class="git-title">Git Activity (Last 12 Weeks)</div><div class="git-chart">';
+    for(var wi=0;wi<weeks.length;wi++){
+      var pct=Math.max(6,weeks[wi]/maxW*100),bc=riskColor(weeks[wi]/maxW);
+      var wStart=new Date(today.getTime()-((12-wi)*7*86400000));
+      var wEnd=new Date(wStart.getTime()+6*86400000);
+      var ds=pad2(wStart.getDate())+'.'+pad2(wStart.getMonth()+1)+'.'+wStart.getFullYear();
+      var de=pad2(wEnd.getDate())+'.'+pad2(wEnd.getMonth()+1)+'.'+wEnd.getFullYear();
+      h+='<div class="git-bar" style="height:'+pct+'%;background:'+bc+'" onclick="toggleGitDevs(this)"><div class="git-bar-tip">W'+(wi+1)+': '+weeks[wi]+' commits<br>'+ds+' — '+de+'</div></div>';
+    }
+    h+='</div><div class="git-labels"><span>12 weeks ago</span><span>This week</span></div>';
+    h+='<div class="git-stats"><div class="git-stat">Commits: <b>'+mod.gitCommits+'</b></div><div class="git-stat">Developers: <b>'+mod.gitContributors+'</b></div><div class="git-stat">Activity: <b>'+Math.round((mod.gitActivity||0)*100)+'%</b></div></div>';
+    h+='<div class="git-devs" id="gitDevsPanel"><div class="git-devs-title">Contributing Developers</div>';
+    for(var di=0;di<devIds.length;di++){var dev=DEVS[devIds[di]];
+      h+='<div class="git-dev"><div class="git-dev-avatar" style="background:'+dev.color+'">'+dev.name.charAt(0)+'</div><div class="git-dev-name">'+dev.name+'</div><div class="git-dev-count">'+Math.round(mod.gitCommits/devIds.length)+' commits</div></div>';}
+    h+='</div></div>';
+  }
+
+  if(mod.deps&&mod.deps.length){h+='<div class="dp-section"><h4>Dependencies ('+mod.deps.length+')</h4>';for(var d=0;d<mod.deps.length;d++)h+='<span class="dep-chip" onclick="focusModule(\''+mod.deps[d]+'\')">'+mod.deps[d]+'</span>';h+='</div>';}
+  var revDeps=MODULES.filter(function(m){return m.deps&&m.deps.indexOf(mod.name)!==-1&&m.name!==mod.name});
+  if(revDeps.length){h+='<div class="dp-section"><h4>Dependents ('+revDeps.length+')</h4>';for(var r=0;r<revDeps.length;r++)h+='<span class="dep-chip rev" onclick="focusModule(\''+revDeps[r].name+'\')">'+revDeps[r].name+'</span>';h+='</div>';}
+  if(mod.subs&&mod.subs.length){h+='<div class="dp-section"><h4>Sub-modules ('+mod.subs.length+')</h4>';for(var s=0;s<mod.subs.length;s++){var sub=mod.subs[s];h+='<div class="sub-card" style="border-color:'+mod.color+'"><div class="sub-name">'+sub.name+'</div><div class="sub-meta">'+sub.files+' files · '+Math.round(sub.tokens/1000)+'k tokens · '+Math.round(sub.cpx*100)+'%</div><div class="sub-desc">'+sub.desc+'</div>';if(sub.warn)h+='<div class="sub-warn">⚠ '+sub.warn+'</div>';h+='</div>';}h+='</div>';}
+  var modG=GOTCHAS.filter(function(g){return g.module===mod.name});if(mod.warn)modG.push({text:mod.warn,severity:"crit"});
+  if(modG.length){h+='<div class="dp-section"><h4>Issues ('+modG.length+')</h4>';for(var gi=0;gi<modG.length;gi++)h+='<div class="issue '+modG[gi].severity+'">'+modG[gi].text+'</div>';h+='</div>';}
+  h+='<div class="ai-summary"><div class="ai-label">✦ Cartographer Summary</div><p>'+mod.description+'</p></div>';
+  document.getElementById("detailBody").innerHTML=h;document.getElementById("detailPanel").className="detail-panel open";
+  var items=document.querySelectorAll(".tree-item");for(var si=0;si<items.length;si++)items[si].className="tree-item";
+  var t=document.querySelector('.tree-item[data-mod="'+mod.name+'"]');if(t){t.className="tree-item selected";t.scrollIntoView({block:"nearest"});}
+}
+function pad2(n){return n<10?"0"+n:""+n;}
+function toggleGitDevs(){var p=document.getElementById("gitDevsPanel");if(p)p.className=p.className.indexOf("show")!==-1?"git-devs":"git-devs show";}
+function closeDetail(){selectedModule=null;document.getElementById("detailPanel").className="detail-panel";var items=document.querySelectorAll(".tree-item");for(var i=0;i<items.length;i++)items[i].className="tree-item";}
+function focusModule(name){var mod=moduleMap[name];if(!mod)return;var pos=nodePositions[name];if(pos){camX=pos.x+pos.w/2;camY=pos.y+pos.h/2;zoom=Math.max(zoom,1.3);document.getElementById("zoomLevel").textContent=Math.round(zoom*100)+"%";}selectModule(mod);}
+
+// ============================================================
+// TEXT & MERMAID
+// ============================================================
+function toggleTextPanel(){textPanelOpen=!textPanelOpen;document.getElementById("textPanel").className="text-panel"+(textPanelOpen?" open":"");if(textPanelOpen)setTextTabContent("struct");}
+function setTextTab(el,tab){var tabs=document.querySelectorAll(".tp-tab");for(var i=0;i<tabs.length;i++)tabs[i].className="tp-tab";el.className="tp-tab active";setTextTabContent(tab);}
+function setTextTabContent(tab){document.getElementById("textContent").innerHTML="<pre>"+TEXT_TABS[tab]+"</pre>";}
+function toggleMermaid(){var m=document.getElementById("mermaidModal");m.className=m.className.indexOf("show")!==-1?"mermaid-modal":"mermaid-modal show";document.getElementById("mermaidContent").textContent=MERMAID_SRC;}
+
+// ============================================================
+// BUILD SIDEBARS
+// ============================================================
+function buildDevTree(){
+  var h="";for(var li=0;li<LAYERS.length;li++){
+    var layer=LAYERS[li],mods=MODULES.filter(function(m){return m.layer===layer.id});if(!mods.length)continue;
+    h+='<div class="layer-group"><div class="layer-head"><div class="layer-dot" style="background:'+layer.color+'"></div>'+layer.name+'<span class="layer-count">'+mods.length+'</span></div><div class="layer-items">';
+    for(var j=0;j<mods.length;j++){var m=mods[j],bc=m.complexity<.4?"low":m.complexity<.65?"mid":"high";
+      h+='<div class="tree-item" data-mod="'+m.name+'" onclick="focusModule(\''+m.name+'\')"><span class="tree-item-name">'+m.name+'</span><span class="tree-badge '+bc+'">'+m.files+'f</span></div>';}
+    h+='</div></div>';}
+  document.getElementById("devTree").innerHTML=h;
+}
+function buildBizIssues(){
+  var h="";for(var i=0;i<GOTCHAS.length;i++){var g=GOTCHAS[i];h+='<div class="issue '+g.severity+'"><b>'+g.bizModule+'</b>'+g.text+'</div>';}
+  document.getElementById("bizIssues").innerHTML=h;
+}
+
+// ============================================================
+// UTIL
+// ============================================================
+function doZoom(f){zoom=Math.max(.12,Math.min(5,zoom*f));document.getElementById("zoomLevel").textContent=Math.round(zoom*100)+"%";}
+function showToast(msg){var el=document.getElementById("toastEl");el.textContent=msg;el.className="toast show";setTimeout(function(){el.className="toast";},2800);}
+document.getElementById("searchInput").addEventListener("input",function(e){searchQuery=e.target.value.toLowerCase();var items=document.querySelectorAll(".tree-item");for(var i=0;i<items.length;i++){items[i].style.display=(!searchQuery||items[i].getAttribute("data-mod").toLowerCase().indexOf(searchQuery)!==-1)?"flex":"none";}});
+document.addEventListener("keydown",function(e){
+  if(e.key==="/"&&document.activeElement.tagName!=="INPUT"){e.preventDefault();document.getElementById("searchInput").focus();}
+  if(e.key==="Escape"){document.getElementById("searchInput").blur();closeDetail();if(textPanelOpen)toggleTextPanel();closeFlowModal();var mm=document.getElementById("mermaidModal");if(mm.className.indexOf("show")!==-1)toggleMermaid();}
+});
+
+function startLoading(){
+  var steps=["Parsing Cartographer output...","Mapping 1,951 files across 6 layers...","Building dependency graph...","Loading git activity data...","Computing heatmaps...","Rendering architecture..."];
+  var idx=0,int=setInterval(function(){idx++;if(idx<steps.length){document.getElementById("loadText").textContent=steps[idx];document.getElementById("loadFill").style.width=(idx/steps.length*100)+"%";}else{document.getElementById("loadFill").style.width="100%";clearInterval(int);setTimeout(function(){document.getElementById("loading").className="loading-screen done";},400);}},320);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderDashboard();
+
+window.addEventListener("resize",function(){if(!canvas)return;handleResize();if(currentView==="tech")computeTechLayout();else computeBizLayout();});
+
+// Deferred canvas init
+var _initDone=false;
+var _origOpen=openProject;
+openProject=function(idx){_origOpen(idx);if(!_initDone){initMouse();_initDone=true;}};
+</script>
+</body>
+</html>
